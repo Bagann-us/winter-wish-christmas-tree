@@ -1,43 +1,41 @@
-# Winter Wish · 电子圣诞树
+# Winter Wish — Aurora Particle Christmas Tree
 
-A glowing, interactive Christmas tree with snow, gentle bell music, and personalized greeting cards. Built with plain HTML, CSS, and Canvas 2D; no dependencies or build step are required.
+[Open the live page](https://bagann-us.github.io/winter-wish-christmas-tree/)
 
-## Features
+A cinematic Christmas tree formed from thousands of luminous particles, with a golden spiral, falling snow, and a quiet night sky. The default palette is **Aurora Forest**; **Golden Night** and **Rose Galaxy** are available below the tree.
 
-- Three light palettes: gold, aurora, and rose.
-- Falling snow, gentle rotation, horizontal dragging, and tap sparkles.
-- Editable recipient and greeting, remembered on the visitor’s device.
-- Optional locally synthesized bell music, started only by a click.
-- Downloadable PNG greeting cards that preserve multiline wishes.
-- Responsive layout, keyboard-accessible controls, and reduced-motion support.
+## Interaction
 
-## Project files
+- Drag the tree to rotate it, or let it turn slowly on its own.
+- Write a wish in the field and choose **Light a Wish** to illuminate the tree.
+- Use **Write a Wish** to personalize the recipient and message.
+- Choose **Save Card** to download a PNG with the current tree and wish.
+- Snow, motion, and locally synthesized music have independent toggles. Music starts only after a click.
+- The page remembers your theme and wish in this browser. It honors the system's reduced-motion preference.
 
-The complete application is in `docs/`:
+## Rendering
 
-| File | Purpose |
-| --- | --- |
-| `index.html` | Page structure and controls |
-| `style.css` | Responsive styles and visual design |
-| `tree.js` | Canvas scene, tree interaction, and card rendering |
-| `app.js` | Settings, wish editing, music, and downloads |
-| `favicon.svg` | Site icon |
-| `.nojekyll` | Serves the files directly on GitHub Pages |
+On browsers with WebGL 2, the tree is a genuine Three.js point cloud rendered on the GPU. It uses shader-driven point sprites, perspective depth, and `UnrealBloomPass` postprocessing. It does not use a tree texture, a solid tree model, or external image assets.
 
-All visuals and music are generated locally. The app loads no external assets and contains no analytics. Preferences and greetings are stored in the browser’s local storage.
+When WebGL 2 is unavailable, the same seeded particle geometry is projected into Canvas 2D, with sprite glow instead of GPU Bloom. The controls and PNG export remain available. This compatibility mode reports its actual renderer in the canvas data attributes.
 
-## Run locally
+The original Winter Wish page, three themes, and wish workflow are retained as the starting point. Its earlier Canvas rendering was adapted to a Three.js particle engine. The abandoned traditional-tree revision is not used in this release.
 
-From the repository directory, start a static server:
+## Single-file deployment
 
-```bash
-python3 -m http.server 8000 --directory docs
+`docs/index.html` contains all styles, application code, Three.js, Bloom postprocessing, and a data-URI favicon. It makes no runtime requests to a CDN, font service, image host, or audio service. It can be saved and opened as a standalone HTML file in a modern browser. WebGL 2 enables the full GPU Bloom effect.
+
+Editable sources live in `src/`. To rebuild the deployed file:
+
+```sh
+npm ci
+npm run build
 ```
 
-Open `http://localhost:8000` in a browser. Click the music control to enable sound.
+Build dependencies are pinned in `package-lock.json`. They are required only for editing and rebuilding; visitors need only `docs/index.html`.
 
-## GitHub Pages
+GitHub Pages publishes **main → /docs**. `.nojekyll` keeps the deployment static.
 
-This repository is prepared for branch-based publication from the `docs/` folder on `main`. In the repository’s **Settings → Pages**, choose **Deploy from a branch**, select **main** and **/docs**, then save. GitHub publishes the static files directly; no workflow or package installation is needed.
+## Third-party license
 
-Keep asset references relative so the page works at a repository-specific GitHub Pages path. Edit the files in `docs/` and push changes to `main` to update the site.
+Three.js is distributed under the MIT license. Its license notice is preserved inside the generated HTML and in `THIRD_PARTY_NOTICES.txt`.

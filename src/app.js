@@ -1,17 +1,18 @@
 (() => {
   'use strict';
 
-  const STORAGE_KEY = 'winter-wish.preferences.v1';
+  const STORAGE_KEY = 'winter-wish-particles-en-v1';
+  const WISH_LIMIT = 88;
   const DEFAULTS = Object.freeze({
-    palette: 'gold',
+    palette: 'aurora',
     snow: true,
-    recipient: '特别的你',
-    message: '愿你平安喜乐，\n心中所愿，都有回响。'
+    recipient: 'Someone Special',
+    message: 'May your wishes come true this Christmas'
   });
   const PALETTE_NAMES = {
-    gold: '鎏金暖夜',
-    aurora: '极光森林',
-    rose: '玫瑰星河'
+    gold: 'Golden Night',
+    aurora: 'Aurora Forest',
+    rose: 'Rose Galaxy'
   };
   const PALETTE_COLORS = {
     gold: ['#e7c382', '#9dbfa4', '#ffdf9d'],
@@ -40,15 +41,18 @@
       snow: typeof stored.snow === 'boolean' ? stored.snow : DEFAULTS.snow,
       motion: typeof stored.motion === 'boolean' ? stored.motion : !motionQuery?.matches,
       recipient: cleanText(stored.recipient, DEFAULTS.recipient, 30),
-      message: cleanText(stored.message, DEFAULTS.message, 100)
+      message: cleanText(stored.message, DEFAULTS.message, WISH_LIMIT)
     };
     let scene;
     let soundOn = false;
     let toastTimeout;
     let motionChosen = typeof stored.motion === 'boolean';
     let musicGeneration = 0;
+    let musicRequested = false;
+    let tapAudioEpoch = 0;
     let audio = null;
     let exporting = false;
+    let celebrationCount = 0;
 
     function persist() {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) { /* Keep working without storage. */ }
@@ -81,9 +85,9 @@
       document.documentElement.dataset.palette = state.palette;
       document.body.dataset.palette = state.palette;
       document.documentElement.dataset.motion = state.motion ? 'on' : 'off';
-      setToggle('snow-toggle', state.snow, state.snow ? '关闭飘雪' : '开启飘雪');
-      setToggle('motion-toggle', state.motion, state.motion ? '暂停动画' : '开启动画');
-      setToggle('sound-toggle', soundOn, soundOn ? '关闭轻柔铃声' : '播放轻柔铃声');
+      setToggle('snow-toggle', state.snow, state.snow ? 'Turn snow off' : 'Turn snow on');
+      setToggle('motion-toggle', state.motion, state.motion ? 'Pause animation' : 'Play animation');
+      setToggle('sound-toggle', soundOn, soundOn ? 'Turn Christmas music off' : 'Play Christmas music');
       document.querySelectorAll('[data-palette]').forEach((button) => {
         if (!(button instanceof HTMLButtonElement)) return;
         const active = button.dataset.palette === state.palette;
@@ -93,6 +97,8 @@
       if ($('palette-name')) $('palette-name').textContent = PALETTE_NAMES[state.palette];
       if ($('recipient-display')) $('recipient-display').textContent = state.recipient;
       if ($('wish-message')) $('wish-message').textContent = state.message;
+      canvas.dataset.wish = state.message;
+      canvas.dataset.recipient = state.recipient;
     }
 
     renderState();
@@ -101,11 +107,12 @@
       scene = window.createChristmasScene(canvas, {
         palette: state.palette,
         snow: state.snow,
-        motion: state.motion
+        motion: state.motion,
+        onInteract: (event) => event?.type === 'tap' ? playTapChime() : undefined
       });
     } catch (error) {
       console.error('Christmas tree could not start:', error);
-      toast('圣诞树暂时无法显示，请刷新页面重试。');
+      toast('The Christmas tree could not load. Please refresh and try again.');
     }
 
     $('snow-toggle')?.addEventListener('click', () => {
@@ -120,7 +127,7 @@
       scene?.setMotion(state.motion);
       renderState();
       persist();
-      toast(state.motion ? '让星光慢慢流动。' : '动画已暂停，静静欣赏这一刻。');
+      toast(state.motion ? 'Let the starlight dance.' : 'Animation paused. Enjoy this peaceful moment.');
     });
     motionQuery?.addEventListener?.('change', (event) => {
       if (motionChosen) return;
@@ -139,107 +146,268 @@
       });
     });
 
-    // This short bell motif is synthesized locally. Audio never starts automatically.
-    const melody = [
-      [76, 0.8], [83, 0.4], [79, 0.8], [86, 0.8], [83, 0.4], [79, 1.2],
-      [74, 0.8], [81, 0.4], [78, 0.8], [85, 0.8], [81, 0.4], [78, 1.2],
-      [72, 0.8], [79, 0.4], [76, 0.8], [83, 0.8], [79, 0.4], [76, 1.2],
-      [74, 0.8], [78, 0.4], [81, 0.8], [79, 0.8], [76, 0.4], [71, 1.8]
+    // A soft instrumental arrangement of three public-domain carol melodies.
+    // O Holy Night notes follow the C-major vocal line in the public-domain
+    // Leon Grus score transcribed at Mutopia, piece 640. No recordings are used.
+    const holyNightOpening = [
+      'E4/.25 E4/1 E4/.75 G4/.25',
+      'G4/1.75 G4/.25 A4/.75 A4/.25 F4/.75 A4/.25',
+      'C5/2 G4/.5 R/.25 G4/.25 E4/.75 D4/.25',
+      'C4/1 E4/.75 F4/.25 G4/1 F4/.75 D4/.25',
+      'C4/2 R/2'
+    ].join(' | ');
+    const songs = [
+      {
+        name: 'Jingle Bells',
+        bpm: 96,
+        notes: [
+          'E5/1 E5/1 E5/2 | E5/1 E5/1 E5/2',
+          'E5/1 G5/1 C5/1.5 D5/.5 | E5/4',
+          'F5/1 F5/1 F5/1.5 F5/.5 | F5/1 E5/1 E5/1 E5/.5 E5/.5',
+          'E5/1 D5/1 D5/1 E5/1 | D5/2 G5/2',
+          'E5/1 E5/1 E5/2 | E5/1 E5/1 E5/2',
+          'E5/1 G5/1 C5/1.5 D5/.5 | E5/4',
+          'F5/1 F5/1 F5/1.5 F5/.5 | F5/1 E5/1 E5/1 E5/.5 E5/.5',
+          'G5/1 G5/1 F5/1 D5/1 | C5/4 R/3'
+        ].join(' | ')
+      },
+      {
+        name: 'Silent Night',
+        bpm: 72,
+        notes: [
+          'G4/1.5 A4/.5 G4/1 | E4/3',
+          'G4/1.5 A4/.5 G4/1 | E4/3',
+          'D5/2 D5/1 | B4/3 | C5/2 C5/1 | G4/3',
+          'A4/2 A4/1 | C5/1.5 B4/.5 A4/1',
+          'G4/1.5 A4/.5 G4/1 | E4/3',
+          'A4/2 A4/1 | C5/1.5 B4/.5 A4/1',
+          'G4/1.5 A4/.5 G4/1 | E4/3',
+          'D5/2 D5/1 | F5/1.5 D5/.5 B4/1 | C5/3 | E5/3',
+          'C5/1 G4/1 E4/1 | G4/1.5 F4/.5 D4/1 | C4/6 R/3'
+        ].join(' | ')
+      },
+      {
+        name: 'O Holy Night',
+        bpm: 72,
+        notes: `${holyNightOpening} | R/1 | ${holyNightOpening} | R/3`
+      }
     ];
+    const pitchClasses = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    function noteNumber(name) {
+      if (name === 'R') return null;
+      const match = /^([A-G])([#b]?)([0-8])$/.exec(name);
+      if (!match) throw new Error('Invalid melody note.');
+      const accidental = match[2] === '#' ? 1 : match[2] === 'b' ? -1 : 0;
+      return (Number(match[3]) + 1) * 12 + pitchClasses[match[1]] + accidental;
+    }
+    const medley = songs.flatMap((song, songIndex) => {
+      let phraseStart = true;
+      return song.notes.split(/\s+/).flatMap((token) => {
+        if (token === '|') { phraseStart = true; return []; }
+        const [note, beats] = token.split('/');
+        const duration = Number(beats) * 60 / song.bpm;
+        if (!(duration > 0)) throw new Error('Invalid melody duration.');
+        const entry = { midi: noteNumber(note), duration, songIndex, phraseStart };
+        phraseStart = false;
+        return [entry];
+      });
+    });
 
-    function scheduleBell(midi, at, duration) {
+    function idleAudioLater() {
       if (!audio) return;
+      clearTimeout(audio.idleTimer);
+      audio.idleTimer = setTimeout(() => {
+        if (!musicRequested && !soundOn && audio && audio.nodes.size === 0) {
+          audio.context.suspend().catch(() => {});
+        }
+      }, 200);
+    }
+
+    function ensureAudio() {
+      try {
+        if (!audio || audio.context.state === 'closed') {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContext) return Promise.reject(new Error('Audio is not supported.'));
+          const context = new AudioContext();
+          const master = context.createGain();
+          master.gain.value = 0.28;
+          master.connect(context.destination);
+          audio = {
+            context, master, nodes: new Set(), timer: null, idleTimer: null,
+            cursor: 0, currentSong: 0, nextTime: 0, scheduledEvents: [], lastChimeAt: -Infinity
+          };
+        }
+        clearTimeout(audio.idleTimer);
+        // resume() is invoked synchronously inside a click/tap handler.
+        return audio.context.resume();
+      } catch (error) { return Promise.reject(error); }
+    }
+
+    function stopVoice(voice) {
+      try { voice.oscillator.stop(); } catch (_) { /* Already stopped. */ }
+      voice.oscillator.disconnect();
+      voice.gain.disconnect();
+      audio?.nodes.delete(voice);
+    }
+
+    function scheduleBell(midi, at, duration, kind = 'music', strength = 1) {
+      if (!audio || !Number.isFinite(midi)) return;
       const frequency = 440 * Math.pow(2, (midi - 69) / 12);
-      [[1, 0.16], [2.003, 0.035], [3.99, 0.009]].forEach(([ratio, volume]) => {
+      const partials = [[1, 0.14], [2.002, 0.022], [3.99, 0.005]];
+      partials.forEach(([ratio, volume]) => {
         const oscillator = audio.context.createOscillator();
         const gain = audio.context.createGain();
         oscillator.type = 'sine';
         oscillator.frequency.value = frequency * ratio;
         gain.gain.setValueAtTime(0.0001, at);
-        gain.gain.exponentialRampToValueAtTime(volume, at + 0.012);
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume * strength), at + 0.012);
         gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
         oscillator.connect(gain);
         gain.connect(audio.master);
-        audio.nodes.add(oscillator);
+        const voice = { oscillator, gain, kind, at };
+        audio.nodes.add(voice);
         oscillator.onended = () => {
           oscillator.disconnect();
           gain.disconnect();
-          audio?.nodes.delete(oscillator);
+          audio?.nodes.delete(voice);
+          if (!musicRequested && audio?.nodes.size === 0) idleAudioLater();
         };
         oscillator.start(at);
         oscillator.stop(at + duration + 0.02);
       });
+
     }
 
     function scheduleMusic() {
-      if (!audio || !soundOn || audio.context.state !== 'running') return;
-      while (audio.nextTime < audio.context.currentTime + 0.3) {
-        const [midi, duration] = melody[audio.step % melody.length];
-        scheduleBell(midi, audio.nextTime, 1.8);
-        if (audio.step % 6 === 0) scheduleBell(midi - 12, audio.nextTime, 2.6);
-        audio.nextTime += duration;
-        audio.step += 1;
+      if (!audio || !soundOn || !musicRequested || document.hidden || audio.context.state !== 'running') return;
+      const now = audio.context.currentTime;
+      audio.scheduledEvents = audio.scheduledEvents.filter((entry) => entry.at > now - 0.1);
+      // Avoid a burst of catch-up notes after an operating-system interruption.
+      if (audio.nextTime < now - 0.4) audio.nextTime = now + 0.06;
+      while (audio.nextTime < now + 0.22) {
+        const eventIndex = audio.cursor;
+        const event = medley[eventIndex];
+        audio.currentSong = event.songIndex;
+        audio.scheduledEvents.push({ eventIndex, at: audio.nextTime });
+        if (event.midi !== null) {
+          const length = Math.max(0.65, Math.min(2.4, event.duration * 1.3));
+          scheduleBell(event.midi, audio.nextTime, length, 'music', 0.85);
+          if (event.phraseStart) scheduleBell(event.midi - 12, audio.nextTime, 2.5, 'music', 0.20);
+        }
+        audio.nextTime += event.duration;
+        audio.cursor = (eventIndex + 1) % medley.length;
       }
     }
 
-    function stopMusic() {
+    function playTapChime() {
+      if (document.hidden) return Promise.resolve();
+      const epoch = tapAudioEpoch;
+      return ensureAudio().then(() => {
+        if (epoch !== tapAudioEpoch || document.hidden || !audio) {
+          if (audio && document.hidden) audio.context.suspend().catch(() => {});
+          return;
+        }
+        const now = audio.context.currentTime;
+        if (now - audio.lastChimeAt < 0.12) return;
+        audio.lastChimeAt = now;
+        const taps = [...audio.nodes].filter((voice) => voice.kind === 'tap');
+        while (taps.length > 24) stopVoice(taps.shift());
+        const pitch = { gold: 79, aurora: 81, rose: 83 }[state.palette];
+        scheduleBell(pitch, now + 0.008, 1.15, 'tap', 0.55);
+        scheduleBell(pitch + 7, now + 0.075, 0.9, 'tap', 0.18);
+        // A point tap never changes the Music toggle or starts its scheduler.
+      }).catch(() => { /* Particle effects still work when audio is unavailable. */ });
+    }
+
+    function stopMusic(stopAllAudio = false) {
       musicGeneration += 1;
+      musicRequested = false;
       soundOn = false;
+      $('sound-toggle')?.removeAttribute('aria-busy');
       if (audio) {
         clearInterval(audio.timer);
         audio.timer = null;
-        for (const oscillator of audio.nodes) {
-          try { oscillator.stop(); } catch (_) { /* Already ended. */ }
+        const pending = audio.scheduledEvents.find((event) => event.at > audio.context.currentTime + 0.005);
+        if (pending) audio.cursor = pending.eventIndex;
+        audio.scheduledEvents = [];
+        for (const voice of [...audio.nodes]) {
+          if (stopAllAudio || voice.kind === 'music') stopVoice(voice);
         }
-        audio.nodes.clear();
-        audio.context.suspend().catch(() => {});
+        if (stopAllAudio) {
+          clearTimeout(audio.idleTimer);
+          audio.context.suspend().catch(() => {});
+        } else idleAudioLater();
       }
       renderState();
     }
 
     $('sound-toggle')?.addEventListener('click', async () => {
-      if (soundOn) {
+      if (soundOn || musicRequested) {
         stopMusic();
         return;
       }
       const generation = ++musicGeneration;
+      musicRequested = true;
+      $('sound-toggle')?.setAttribute('aria-busy', 'true');
       try {
-        if (!audio) {
-          const AudioContext = window.AudioContext || window.webkitAudioContext;
-          if (!AudioContext) throw new Error('Audio is not supported.');
-          const context = new AudioContext();
-          const master = context.createGain();
-          master.gain.value = 0.32;
-          master.connect(context.destination);
-          audio = { context, master, nodes: new Set(), timer: null, step: 0, nextTime: 0 };
-        }
-        await audio.context.resume();
-        if (generation !== musicGeneration || document.hidden) return;
+        await ensureAudio();
+        if (generation !== musicGeneration || document.hidden || !musicRequested) return;
         soundOn = true;
         audio.nextTime = audio.context.currentTime + 0.06;
-        audio.step = 0;
+        audio.scheduledEvents = [];
         clearInterval(audio.timer);
-        audio.timer = setInterval(scheduleMusic, 100);
+        audio.timer = setInterval(scheduleMusic, 75);
         scheduleMusic();
         renderState();
-        toast('轻柔铃声已开启。');
+        toast('Christmas music is on. Three gentle carols will play in turn.');
       } catch (_) {
+        if (generation !== musicGeneration) return;
         stopMusic();
-        toast('这个浏览器暂时无法播放铃声，仍可欣赏圣诞树。');
+        toast('Audio is unavailable in this browser. You can still enjoy the tree.');
+      } finally {
+        if (generation === musicGeneration) $('sound-toggle')?.removeAttribute('aria-busy');
       }
     });
+    function pauseForHiddenPage() {
+      tapAudioEpoch += 1;
+      stopMusic(true);
+    }
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) stopMusic();
+      if (document.hidden) pauseForHiddenPage();
     });
-    window.addEventListener('pagehide', stopMusic);
+    window.addEventListener('pagehide', pauseForHiddenPage);
 
     const dialog = $('wish-dialog');
     const recipientInput = $('recipient');
     const messageInput = $('message');
+    const quickWishInput = $('quick-wish');
     const wishButton = $('wish-button');
+    if (messageInput) messageInput.maxLength = WISH_LIMIT;
+    if (quickWishInput) quickWishInput.maxLength = WISH_LIMIT;
     function updateCount() {
       if ($('message-count')) $('message-count').textContent = String(Array.from(messageInput?.value || '').length);
     }
+    function updateQuickCount() {
+      if ($('quick-wish-count')) $('quick-wish-count').textContent = `${Array.from(quickWishInput?.value || '').length} / ${WISH_LIMIT}`;
+      if (quickWishInput) quickWishInput.dataset.dirty = String(quickWishInput.value !== state.message);
+    }
+    function syncWishInputs(message = state.message, recipient = state.recipient) {
+      if (quickWishInput) quickWishInput.value = message;
+      if (messageInput) messageInput.value = message;
+      if (recipientInput) recipientInput.value = recipient;
+      updateCount();
+      updateQuickCount();
+    }
+    function celebrateWish() {
+      celebrationCount += 1;
+      canvas.dataset.celebrations = String(celebrationCount);
+      if ($('celebrate-button')) $('celebrate-button').dataset.celebrations = String(celebrationCount);
+      if (typeof scene?.setWish === 'function') scene.setWish({ message: state.message, recipient: state.recipient });
+      scene?.celebrate();
+    }
+    // Draft fields are synchronized only at startup or an explicit wish action.
+    // Theme, snow, music, and animation toggles leave unsent drafts untouched.
+    syncWishInputs();
     function closeDialog() {
       if (!dialog) return;
       if (typeof dialog.close === 'function') dialog.close();
@@ -249,7 +417,7 @@
     wishButton?.addEventListener('click', () => {
       if (!dialog) return;
       if (recipientInput) recipientInput.value = state.recipient;
-      if (messageInput) messageInput.value = state.message;
+      if (messageInput) messageInput.value = quickWishInput ? quickWishInput.value : state.message;
       updateCount();
       if (typeof dialog.showModal === 'function') dialog.showModal();
       else dialog.setAttribute('open', '');
@@ -263,25 +431,30 @@
       if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) closeDialog();
     });
     messageInput?.addEventListener('input', updateCount);
+    quickWishInput?.addEventListener('input', updateQuickCount);
     $('reset-wish')?.addEventListener('click', () => {
-      if (recipientInput) recipientInput.value = DEFAULTS.recipient;
-      if (messageInput) messageInput.value = DEFAULTS.message;
-      updateCount();
+      syncWishInputs(DEFAULTS.message, DEFAULTS.recipient);
       messageInput?.focus({ preventScroll: true });
     });
     $('wish-form')?.addEventListener('submit', (event) => {
       event.preventDefault();
       state.recipient = cleanText(recipientInput?.value, DEFAULTS.recipient, 30);
-      state.message = cleanText(messageInput?.value, DEFAULTS.message, 100);
+      state.message = cleanText(messageInput?.value, DEFAULTS.message, WISH_LIMIT);
+      syncWishInputs();
       renderState();
       persist();
       closeDialog();
-      scene?.celebrate();
-      toast('你的祝福，已经挂在星光里。');
+      celebrateWish();
+      toast('Your wish is glowing among the stars.');
     });
     $('celebrate-button')?.addEventListener('click', () => {
-      scene?.celebrate();
-      toast('愿这一点星光，照亮你的小小心愿。');
+      const draft = quickWishInput?.value.trim();
+      if (draft) state.message = cleanText(draft, state.message, WISH_LIMIT);
+      syncWishInputs();
+      renderState();
+      persist();
+      celebrateWish();
+      toast(draft ? 'Your wish is shining. May good things find you.' : 'May a little starlight bring your wish to life.');
     });
 
     function wrapLines(context, text, maxWidth) {
@@ -314,7 +487,7 @@
         const angle = random() * Math.PI * 2;
         const radius = y * width * 0.5 * Math.sqrt(random());
         context.globalAlpha = 0.2 + random() * 0.7;
-        context.fillStyle = i % 4 === 0 ? accent : '#729f88';
+        context.fillStyle = i % 4 === 0 ? accent : PALETTE_COLORS[state.palette][1];
         context.beginPath();
         context.arc(x + Math.cos(angle) * radius, top + y * height, 0.8 + random() * 1.7, 0, Math.PI * 2);
         context.fill();
@@ -406,6 +579,7 @@
       const button = $('download-button');
       button.disabled = true;
       button.setAttribute('aria-busy', 'true');
+      button.dataset.exportState = 'preparing';
       try {
         let blob = null;
         if (typeof scene?.exportImage === 'function') {
@@ -426,10 +600,12 @@
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 30000);
-        toast('贺卡已生成，请在浏览器的下载项目中查看。');
+        button.dataset.exportState = 'ready';
+        toast('Your card is ready. Check your browser downloads.');
       } catch (error) {
+        button.dataset.exportState = 'error';
         console.error('Greeting card export failed:', error);
-        toast('暂时无法保存贺卡，可以先截屏留住这一刻。');
+        toast('The card could not be saved. You can take a screenshot instead.');
       } finally {
         exporting = false;
         button.disabled = false;
@@ -439,7 +615,19 @@
 
     window.winterWish = {
       scene,
-      getState: () => ({ ...state, sound: soundOn }),
+      getState: () => ({ ...state, sound: soundOn, celebrations: celebrationCount }),
+      getAudioState: () => ({
+        musicOn: soundOn,
+        musicRequested,
+        currentTrack: songs[audio?.currentSong ?? 0].name,
+        nextEvent: audio?.cursor ?? 0,
+        voices: audio?.nodes.size ?? 0,
+        schedulerRunning: Boolean(audio?.timer),
+        tracks: songs.map((song, index) => ({
+          name: song.name,
+          notes: medley.filter((event) => event.songIndex === index && event.midi !== null).length
+        }))
+      }),
       createGreetingCard
     };
   }
