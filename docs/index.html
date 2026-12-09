@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070f1b">
+  <meta name="description" content="点亮一棵属于你的电子圣诞树，让飘雪、星光和一句温柔的祝福，陪你度过这个冬天。">
+  <title>Winter Wish · 你的电子圣诞树</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./tree.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="sky" aria-hidden="true">
+    <svg class="distant-stars" width="100%" height="100%"><defs><pattern id="stars" width="370" height="310" patternUnits="userSpaceOnUse"><circle cx="32" cy="44" r="1"/><circle cx="218" cy="91" r=".65"/><circle cx="149" cy="236" r="1.1"/><circle cx="338" cy="259" r=".7"/><circle cx="289" cy="15" r=".5"/><circle cx="77" cy="177" r=".5"/><path d="M303 157h6m-3-3v6" stroke="currentColor" stroke-width=".7"/></pattern></defs><rect width="100%" height="100%" fill="url(#stars)"/></svg>
+  </div>
+  <header class="site-header">
+    <a class="wordmark" href="./" aria-label="Winter Wish 首页">
+      <svg viewBox="0 0 32 32" width="30" height="30" fill="none" aria-hidden="true"><path d="M16 2.5 19.4 12.6 29.5 16 19.4 19.4 16 29.5 12.6 19.4 2.5 16 12.6 12.6Z" stroke="currentColor" stroke-width="1.1"/><path d="M16 9v14M9 16h14" stroke="currentColor" stroke-width=".7"/></svg>
+      <span>WINTER WISH</span>
+    </a>
+    <span class="header-note">a little Christmas magic</span>
+    <nav class="ambient-controls" aria-label="氛围设置">
+      <button id="snow-toggle" class="ambient-button" type="button" aria-pressed="true" aria-label="切换飘雪">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3M9 20l3-3 3 3M4.3 10.5l4.1-1.1-1.1-4.1M19.7 13.5l-4.1 1.1 1.1 4.1M4.3 13.5l4.1 1.1-1.1 4.1M19.7 10.5l-4.1-1.1 1.1-4.1"/></svg>
+        <span data-state-label>飘雪</span>
+      </button>
+      <button id="sound-toggle" class="ambient-button" type="button" aria-pressed="false" aria-label="切换音乐">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M9 18V5l11-2v13M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="16" rx="3" ry="2.5"/></svg>
+        <span data-state-label>音乐</span>
+      </button>
+      <button id="motion-toggle" class="ambient-button motion-button" type="button" aria-pressed="true" aria-label="切换动画">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z"/></svg>
+        <span data-state-label>动效</span>
+      </button>
+    </nav>
+  </header>
+
+  <main class="experience">
+    <section class="hero-heading" aria-labelledby="page-title">
+      <p class="eyebrow"><span></span> A SEASON TO BELIEVE <span></span></p>
+      <h1 id="page-title"><em>Merry</em> Christmas</h1>
+      <p class="hero-subtitle">一棵圣诞树，一整个冬天的温柔。</p>
+    </section>
+
+    <section class="scene-grid" aria-label="圣诞树与祝福">
+      <aside class="wish-note">
+        <svg class="note-sparkle" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z" stroke-width=".8"/></svg>
+        <p class="note-eyebrow">A WISH, JUST FOR YOU</p>
+        <p class="recipient-line">TO <span class="small-rule"></span> <span id="recipient-display">特别的你</span></p>
+        <p id="wish-message" class="wish-message">愿你平安喜乐，
+心中所愿，都有回响。</p>
+        <span class="note-rule" aria-hidden="true"></span>
+        <p class="note-signoff">with a little love &amp; stardust</p>
+      </aside>
+
+      <div class="tree-stage">
+        <div class="tree-halo" aria-hidden="true"></div>
+        <canvas id="christmas-tree" aria-label="一棵闪着星光的圣诞树。轻触会绽放星光，左右拖动可以旋转。也可以使用下方的点亮心愿按钮。">你的浏览器需要支持 Canvas 才能显示这棵圣诞树。</canvas>
+        <div class="tree-caption" aria-hidden="true"><span></span> a little light, a little wonder <span></span></div>
+      </div>
+
+      <aside class="palette-panel" aria-label="灯光配色">
+        <p class="note-eyebrow">LIGHTS &amp; WONDER</p>
+        <h2>今夜的颜色</h2>
+        <div class="palette-options" role="group" aria-label="选择圣诞树颜色">
+          <button type="button" data-palette="gold" aria-pressed="true"><span class="color-orb orb-gold" aria-hidden="true"></span><span>鎏金暖夜</span><svg class="palette-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m3 8 3.2 3.2L13 4.5" stroke-width="1.5"/></svg></button>
+          <button type="button" data-palette="aurora" aria-pressed="false"><span class="color-orb orb-aurora" aria-hidden="true"></span><span>极光森林</span><svg class="palette-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m3 8 3.2 3.2L13 4.5" stroke-width="1.5"/></svg></button>
+          <button type="button" data-palette="rose" aria-pressed="false"><span class="color-orb orb-rose" aria-hidden="true"></span><span>玫瑰星河</span><svg class="palette-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m3 8 3.2 3.2L13 4.5" stroke-width="1.5"/></svg></button>
+        </div>
+        <p class="palette-description"><span id="palette-name">鎏金暖夜</span><br><span>让心愿有自己的颜色。</span></p>
+      </aside>
+    </section>
+
+    <section class="actions-area" aria-label="制作你的圣诞祝福">
+      <p class="interaction-hint"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 15V4a1.5 1.5 0 0 1 3 0v5l2-1 4 3-1 6H9l-5-5a1.5 1.5 0 0 1 2-2l2 2" stroke-width="1"/></svg>轻触，接住星光 <span>·</span> 拖动，转动圣诞树</p>
+      <div class="action-buttons">
+        <button id="wish-button" class="button button-primary" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 7 9 6 9-6"/></svg>写一句祝福</button>
+        <button id="celebrate-button" class="button button-secondary" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="m12 3 2.3 6.7L21 12l-6.7 2.3L12 21l-2.3-6.7L3 12l6.7-2.3Z"/></svg>点亮心愿</button>
+        <button id="download-button" class="button button-quiet" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5"/></svg>保存贺卡</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><span>把温柔留给冬天，把祝福送给你。</span><span class="footer-english">MADE OF LITTLE WISHES</span></footer>
+
+  <dialog id="wish-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-top"><span class="note-eyebrow">WORDS THAT GLOW</span><button id="close-dialog" class="close-button" type="button" aria-label="关闭祝福窗口"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 5 10 10M5 15 15 5"/></svg></button></div>
+    <h2 id="dialog-title">写一句，冬日的祝福。</h2>
+    <p class="dialog-intro">写给朋友、家人，或者此刻的自己。</p>
+    <form id="wish-form">
+      <label for="recipient">送给谁</label>
+      <input id="recipient" name="recipient" maxlength="30" value="特别的你" autocomplete="off" placeholder="特别的你">
+      <label for="message">你的祝福</label>
+      <textarea id="message" name="message" rows="4" maxlength="100" placeholder="愿这个冬天，有爱，有光，有你。">愿你平安喜乐，
+心中所愿，都有回响。</textarea>
+      <div class="field-footer"><span>让心意在星光里闪烁。</span><span><span id="message-count">21</span> / 100</span></div>
+      <div class="dialog-actions"><button id="reset-wish" class="text-button" type="button">用默认祝福</button><button class="button button-primary" type="submit">挂上这份祝福</button></div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
