@@ -2,14 +2,14 @@
 
 [Open the live page](https://bagann-us.github.io/winter-wish-christmas-tree/)
 
-A cinematic Christmas tree formed from thousands of luminous particles, with a golden spiral, falling snow, and a quiet night sky. The default palette is **Aurora Forest**; **Golden Night** and **Rose Galaxy** are available below the tree.
+A cinematic Christmas tree formed from thousands of luminous particles, with a golden spiral, falling snow, and a quiet night sky. Red, emerald-green, and pearl-white baubles, golden five-point stars, and illustrated paper cards hang among the particles. The default palette is **Aurora Forest**; **Golden Night** and **Rose Galaxy** are available below the tree.
 
 ## Interaction
 
 - Drag the tree to rotate it, or let it turn slowly on its own.
 - Write a wish in the field and choose **Light a Wish** to illuminate the tree.
 - Use **Write a Wish** to personalize the recipient, message, and card color.
-- Click any of the three cards hanging on the tree to read it: your personal wish, **Peace & Joy**, or **A Little Christmas Magic**.
+- Click any of the four cards hanging on the tree: your personal wish, **A Christmas Postcard**, **Home for the Holidays**, or **A Winter Wonderland**. The illustrated cards open a larger view of their picture and greeting.
 - Switch between **Golden Night**, **Aurora Forest**, and **Rose Galaxy**, and choose a song from the music selector.
 - Snow, motion, and music have independent controls. The page honors the system's reduced-motion preference.
 - The page remembers choices made in this browser. Opening a shared wish applies the link's choices without immediately overwriting saved preferences.

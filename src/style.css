@@ -71,14 +71,30 @@ dialog{background:linear-gradient(145deg,#102d25,#0b1b1e);border-color:rgba(190,
 
 /* Small keepsake cards share the same space and motion as the particle tree. */
 [hidden]{display:none!important}
+.card-art-library{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
 .hanging-cards{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:visible}
-.hanging-card{--card-ink:#a3f5dc;--card-paper:#123f35;position:absolute;left:50%;top:50%;width:44px;height:38px;padding:5px;border:0;background:transparent;color:var(--card-ink);pointer-events:auto;cursor:pointer;transform:translate(-50%,-50%);transform-origin:center;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--card-ink) 30%,transparent));will-change:left,top,transform}
+.hanging-card{--card-ink:#a3f5dc;--card-paper:#174c40;--paper-tilt:-5deg;--card-width:44px;--card-height:33px;--caption-top:48px;--sway-delay:-1s;--sway-duration:7s;--ribbon-color:#c7984e;position:absolute;left:50%;top:50%;display:grid;place-items:center;width:56px;height:56px;padding:0;border:0;border-radius:9px;background:transparent;color:var(--card-ink);pointer-events:auto;cursor:pointer;transform-origin:center;will-change:left,top,transform}
 .hanging-card[data-card-color=gold]{--card-ink:#ffe1a0;--card-paper:#594529}
 .hanging-card[data-card-color=rose]{--card-ink:#ffc5dc;--card-paper:#5c2e49}
-.hanging-card svg{display:block;width:34px;height:26px;stroke:currentColor;stroke-width:.9;fill:var(--card-paper);transition:filter .2s}
-.hanging-card:hover svg,.hanging-card:focus-visible svg{filter:brightness(1.45)}
-.hanging-card .card-thread{position:absolute;bottom:calc(100% - 6px);left:50%;height:17px;width:1px;background:linear-gradient(transparent,var(--card-ink));opacity:.8}
-.hanging-card-caption{display:block;position:absolute;left:50%;top:35px;transform:translateX(-50%);white-space:nowrap;font-size:10px;letter-spacing:.04em;color:#e3e9d3;text-shadow:0 1px 7px #001c14;pointer-events:none}
+.hanging-card[data-card-color=pearl]{--card-ink:#f1f3e6;--card-paper:#dce6de;--ribbon-color:#648c79}
+.hanging-card[data-card=peace]{--card-width:46px;--card-height:32px;--paper-tilt:5deg;--sway-delay:-3.2s;--sway-duration:7.8s}
+.hanging-card[data-card=magic]{--card-width:36px;--card-height:45px;--caption-top:55px;--paper-tilt:-6deg;--ribbon-color:#bd5364;--sway-delay:-4.4s;--sway-duration:8.4s}
+.hanging-card[data-card=winter]{--card-width:46px;--card-height:34.5px;--paper-tilt:4deg;--sway-delay:-2.1s;--sway-duration:7.4s}
+.card-face{position:relative;display:block;width:var(--card-width);height:var(--card-height);pointer-events:none;transform-origin:50% -16px;transform:rotate(var(--paper-tilt));filter:drop-shadow(0 2px 3px rgba(0,10,6,.65));animation:card-paper-sway var(--sway-duration) ease-in-out var(--sway-delay) infinite;transition:filter .2s}
+.card-face>svg{display:block;width:100%;height:100%;overflow:visible}
+.envelope-art .envelope-paper{fill:var(--card-paper);stroke:var(--card-ink)}
+.envelope-art .envelope-flap{fill:var(--card-ink);fill-opacity:.13}
+.hanging-card:hover .card-face,.hanging-card:focus-visible .card-face{filter:drop-shadow(0 2px 4px rgba(0,10,6,.65)) brightness(1.13);animation:card-paper-greeting .85s ease-out both}
+.hanging-card:active .card-face{animation:none;transform:rotate(calc(var(--paper-tilt) + 3deg)) scale(.97)}
+.card-thread{position:absolute;top:-17px;left:50%;height:18px;width:1px;transform:translateX(-50%);background:linear-gradient(rgba(236,209,143,.2),#d6b66d);opacity:.9}
+.card-thread::after{content:"";position:absolute;left:-1px;bottom:0;width:3px;height:3px;border:1px solid #e1c78e;border-radius:50%;background:#6c6447}
+.card-tie{position:absolute;top:-2px;left:50%;z-index:1;width:3px;height:4px;border-radius:1px;background:var(--ribbon-color);transform:translateX(-50%)}
+.card-tie::before,.card-tie::after{content:"";position:absolute;top:-1px;width:5px;height:4px;border:1px solid var(--ribbon-color);border-radius:1px 4px 2px 4px}
+.card-tie::before{right:2px;transform:rotate(17deg)}.card-tie::after{left:2px;transform:rotate(-17deg) scaleX(-1)}
+.hanging-card-caption{display:block;position:absolute;left:50%;top:var(--caption-top);transform:translateX(-50%);white-space:nowrap;font-size:9px;line-height:1.3;letter-spacing:.06em;color:#e3e9d3;text-shadow:0 1px 6px #001c14,0 1px 3px #001c14;pointer-events:none;opacity:.85}
+@keyframes card-paper-sway{0%,100%{transform:rotate(calc(var(--paper-tilt) - 1deg)) translateY(0)}50%{transform:rotate(calc(var(--paper-tilt) + 1.5deg)) translateY(-.7px)}}
+@keyframes card-paper-greeting{0%{transform:rotate(var(--paper-tilt))}30%{transform:rotate(calc(var(--paper-tilt) + 5deg))}65%{transform:rotate(calc(var(--paper-tilt) - 3deg))}100%{transform:rotate(var(--paper-tilt))}}
+html[data-motion=off] .card-face,html[data-motion=off] .hanging-card:hover .card-face,html[data-motion=off] .hanging-card:focus-visible .card-face,html[data-motion=off] .hanging-card:active .card-face{animation:none;transition:none;transform:rotate(var(--paper-tilt))}
 .card-color-picker{border:0;margin:23px 0 0;padding:0;text-align:left}
 .card-color-picker legend{font-size:14px;color:#c9d2d2;margin-bottom:10px}
 .card-color-picker>div{display:flex;gap:7px;flex-wrap:wrap}
@@ -103,8 +119,13 @@ dialog{background:linear-gradient(145deg,#102d25,#0b1b1e);border-color:rgba(190,
 .read-card-dialog{--card-accent:#a3e4cb;width:min(540px,calc(100% - 32px));padding:25px 30px 32px;text-align:center;border-color:color-mix(in srgb,var(--card-accent) 35%,transparent);background:radial-gradient(ellipse at 50% 0%,rgba(66,132,104,.18),transparent 65%),linear-gradient(145deg,#102b22,#0b1a1c)}
 .read-card-dialog[data-card-color=gold]{--card-accent:#f3d394;background:radial-gradient(ellipse at 50% 0%,rgba(162,126,49,.16),transparent 65%),linear-gradient(145deg,#202a1f,#101e19)}
 .read-card-dialog[data-card-color=rose]{--card-accent:#f4b7d0;background:radial-gradient(ellipse at 50% 0%,rgba(144,66,104,.18),transparent 65%),linear-gradient(145deg,#27212e,#111d23)}
+.read-card-dialog[data-card-color=pearl]{--card-accent:#e8eee1;background:radial-gradient(ellipse at 50% 0%,rgba(155,195,195,.14),transparent 65%),linear-gradient(145deg,#173138,#101e26)}
 .card-reading-star{font:52px Georgia,serif;line-height:1;color:var(--card-accent);text-shadow:0 0 20px color-mix(in srgb,var(--card-accent) 25%,transparent)}
 .read-card-dialog h2{font:italic 32px Georgia,"Times New Roman",serif;color:#f0e9d5;margin:17px 0 22px}
+.card-art{width:100%;margin:-3px auto 19px}
+.card-art>svg{display:block;width:310px;max-width:100%;height:auto;max-height:233px;margin:auto;filter:drop-shadow(0 7px 13px rgba(0,7,6,.26))}
+.card-art>svg[data-card-art=magic]{width:181px}
+.read-card-dialog[data-card-art=peace] .card-reading-star,.read-card-dialog[data-card-art=magic] .card-reading-star,.read-card-dialog[data-card-art=winter] .card-reading-star{display:none}
 .card-recipient{font-size:12px;letter-spacing:.13em;color:var(--card-accent);overflow-wrap:anywhere}
 .card-reading-message{font:24px/1.7 Georgia,"Times New Roman",serif;white-space:pre-wrap;overflow-wrap:anywhere;color:#e3e9db;margin:21px 0 23px}
 .card-signoff{font:italic 14px Georgia,serif;color:#9caf9f;margin:22px 0 7px}
@@ -126,5 +147,7 @@ dialog{background:linear-gradient(145deg,#102d25,#0b1b1e);border-color:rgba(190,
 .welcome-dialog .button{display:flex;width:100%;margin:0 auto 6px}
 .welcome-dialog .text-button{display:block;margin:auto;padding:10px 0}
 .welcome-note{font-size:11px;line-height:1.7;color:#839c8d;margin:14px auto 0;max-width:300px}
-@media(max-width:760px){.action-buttons{gap:18px}.action-buttons .button{font-size:12px}.song-bar{grid-template-columns:1fr;width:min(100%,350px);gap:8px;text-align:center;margin-top:17px}.song-bar>label{font-size:12px}.song-select-wrap select{font-size:13px}.song-bar #music-status{font-size:11px}.hanging-card{width:40px;height:36px;padding:4px}.hanging-card svg{width:32px;height:24px}.hanging-card-caption{font-size:9px;top:31px}.read-card-dialog{padding:20px 22px 26px}.read-card-dialog h2{font-size:28px}.card-reading-message{font-size:21px}.video-player-panel{padding:10px}.video-player-container iframe{height:210px}.welcome-dialog{padding:26px}.welcome-dialog h2{font-size:29px}.card-color-picker button{padding:8px;font-size:11px}}
+@media(max-width:760px){.action-buttons{gap:18px}.action-buttons .button{font-size:12px}.song-bar{grid-template-columns:1fr;width:min(100%,350px);gap:8px;text-align:center;margin-top:17px}.song-bar>label{font-size:12px}.song-select-wrap select{font-size:13px}.song-bar #music-status{font-size:11px}.hanging-card-caption{font-size:9px}.card-art>svg{width:270px;max-height:203px}.card-art>svg[data-card-art=magic]{width:160px}.read-card-dialog{padding:20px 22px 26px}.read-card-dialog h2{font-size:28px}.card-reading-message{font-size:21px}.video-player-panel{padding:10px}.video-player-container iframe{height:210px}.welcome-dialog{padding:26px}.welcome-dialog h2{font-size:29px}.card-color-picker button{padding:8px;font-size:11px}}
 @media(max-width:370px){.action-buttons{gap:12px}.action-buttons .button{font-size:11px}.action-buttons .button svg{width:14px;height:14px}.card-color-picker>div{gap:5px}.card-color-picker button{font-size:10px;padding:7px}.card-color-picker .color-orb{width:13px;height:13px}.read-card-dialog .note-eyebrow{font-size:9px}.read-card-dialog{padding:18px}.read-card-dialog h2{font-size:26px}.card-reading-message{font-size:20px}}
+
+@media(prefers-reduced-motion:reduce){.card-face,.hanging-card:hover .card-face,.hanging-card:focus-visible .card-face,.hanging-card:active .card-face{animation:none!important;transition:none;transform:rotate(var(--paper-tilt))}}

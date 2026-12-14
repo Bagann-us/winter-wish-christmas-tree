@@ -6,12 +6,53 @@ const TAU = Math.PI * 2;
 // Shared by the GPU and compatibility renderers so the hanging cards occupy
 // the same points on the particle tree. These are UI anchors, not new foliage.
 export const CARD_ANCHORS = Object.freeze([
-  ['personal', .35, 2.75], ['peace', .58, .20], ['magic', .79, 2.55]
+  ['personal', .33, 2.80], ['peace', .50, .25], ['magic', .68, 2.45], ['winter', .83, .45]
 ].map(([id, tier, angle]) => {
   const radius = 1.30 * Math.pow(tier, .87) * .88;
   return Object.freeze({id, x: Math.cos(angle) * radius,
     y: 1.77 - tier * 3.34, z: Math.sin(angle) * radius});
 }));
+
+export const BAUBLE_COLORS = Object.freeze({
+  red: Object.freeze({base: '#d7354c', highlight: '#ffe5dc', shadow: '#570c20'}),
+  emerald: Object.freeze({base: '#27aa79', highlight: '#c8ffe4', shadow: '#063e30'}),
+  pearl: Object.freeze({base: '#edf3ec', highlight: '#ffffff', shadow: '#768f91'})
+});
+
+// A deterministic set of branch decorations, shared by both renderers.
+const decorationPoint = (tier, angle) => {
+  const radius = 1.30 * Math.pow(tier, .87) * .94;
+  return {x: Math.cos(angle) * radius, y: 1.77 - tier * 3.34, z: Math.sin(angle) * radius};
+};
+export const TREE_DECORATIONS = Object.freeze([
+  ...Array.from({length: 18}, (_, i) => {
+    const row = Math.floor(i / 3), column = i % 3;
+    const tier = .20 + row * .132 + (column - 1) * .026;
+    const radius = .068 + (i % 4) * .007;
+    return Object.freeze({id: `bauble-${i + 1}`, type: 'bauble', color: ['red', 'emerald', 'pearl'][(row + column) % 3],
+      ...decorationPoint(tier, row * .71 + column * TAU / 3 + .18), radius,
+      string: radius * 1.85 + .04, phase: i * 1.73});
+  }),
+  ...[[.26, 1.55], [.42, 3.5], [.56, .72], [.72, 4.8], [.91, 2.5]].map(([tier, angle], i) =>
+    Object.freeze({id: `star-${i + 1}`, type: 'star', color: 'gold', ...decorationPoint(tier, angle),
+      radius: .10 + i % 3 * .012, string: .19, phase: i * 1.91 + .8}))
+]);
+
+export function ornamentMotion(decoration, time, clock, hitAt = -100) {
+  const age = clock - hitAt;
+  const pulse = age >= 0 && age < 2.4 ? Math.exp(-age * 2.5) : 0;
+  return {swing: Math.sin(time * 1.12 + decoration.phase) * .035 + Math.sin(age * 12) * pulse * .40, pulse};
+}
+
+export function traceFivePointStar(context, x, y, radius, rotation = -Math.PI / 2) {
+  context.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const angle = rotation + i * Math.PI / 5, r = radius * (i % 2 ? .45 : 1);
+    const px = x + Math.cos(angle) * r, py = y + Math.sin(angle) * r;
+    if (i) context.lineTo(px, py); else context.moveTo(px, py);
+  }
+  context.closePath();
+}
 
 function rgba(hex, alpha) {
   return `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${alpha})`;
@@ -35,7 +76,9 @@ export function createParticleFallback(canvas, options, data) {
     motion: options.motion === undefined ? !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches : Boolean(options.motion),
     snow: options.snow !== false, time: 0, clock: 0, angle: .22, width: 0, height: 0, dpr: 1,
     frame: 0, lastTime: 0, lastPaint: 0, lastReflection: -1, destroyed: false, visible: !document.hidden,
-    pointer: null, bursts: [], pulse: 0, celebrationCount: 0, lastCardUpdate: -Infinity};
+    pointer: null, bursts: [], pulse: 0, celebrationCount: 0, lastCardUpdate: -Infinity,
+    ornamentTapCount: 0, lastOrnament: null};
+  const ornamentHits = new Map();
   let focal = 0, distance = 6.15, cosine = 1, sine = 0, sprites = [];
   const goldSprite = glowSprite('#ffd486'), whiteSprite = glowSprite('#cfedf0');
   const oldTouchAction = canvas.style.touchAction, oldCursor = canvas.style.cursor;
@@ -66,6 +109,32 @@ export function createParticleFallback(canvas, options, data) {
         visible: p.depth > .8 && p.x >= 16 && p.x <= state.width - 16 &&
           p.y >= 16 && p.y <= state.height - 16};
     });
+  }
+
+  function getOrnamentAnchors() {
+    if (state.destroyed || !state.width || !state.height) return [];
+    const angle = state.angle + state.time * .065;
+    cosine = Math.cos(angle); sine = Math.sin(angle);
+    return TREE_DECORATIONS.map(decoration => {
+      const motion = ornamentMotion(decoration, state.time, state.clock, ornamentHits.get(decoration.id));
+      const p = project(decoration.x + Math.sin(motion.swing) * decoration.string,
+        decoration.y + decoration.string * (1 - Math.cos(motion.swing)), decoration.z, true);
+      const attachment = project(decoration.x, decoration.y + decoration.string, decoration.z, true);
+      return {...motion, id: decoration.id, type: decoration.type, color: decoration.color,
+        x: p.x, y: p.y, z: p.z, radius: decoration.radius * p.scale * (1 + motion.pulse * .12),
+        attachment, depth: Math.min(1, Math.max(0, .5 + p.z / 2.6)),
+        visible: p.depth > .8 && p.x >= -20 && p.x <= state.width + 20 && p.y >= -20 && p.y <= state.height + 20};
+    });
+  }
+
+  function hitOrnament(x, y) {
+    const hit = getOrnamentAnchors().filter(p => p.visible && Math.hypot(p.x - x, p.y - y) <= Math.max(12, p.radius + 4))
+      .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y) || b.depth - a.depth)[0];
+    if (hit) {
+      if (state.motion) ornamentHits.set(hit.id, state.clock);
+      state.ornamentTapCount++; state.lastOrnament = hit.id;
+    }
+    return hit;
   }
 
   function notifyCardAnchors(force = false) {
@@ -134,15 +203,50 @@ export function createParticleFallback(canvas, options, data) {
     });
   }
 
+  function drawGoldStar(x, y, radius, rotation = 0) {
+    const fill = c.createLinearGradient(x - radius, y - radius, x + radius, y + radius);
+    fill.addColorStop(0, '#fff4cf'); fill.addColorStop(.38, '#ffdf8e'); fill.addColorStop(1, '#b97d2d');
+    traceFivePointStar(c, x, y, radius, -Math.PI / 2 + rotation);
+    c.fillStyle = fill; c.fill(); c.strokeStyle = 'rgba(255,236,172,.88)'; c.lineWidth = .7; c.stroke();
+  }
+
   function drawStar() {
-    const p = project(0, 1.91, 0, true), size = p.scale * .68;
-    c.globalAlpha = .92; c.drawImage(goldSprite, p.x - size / 2, p.y - size / 2, size, size);
-    c.globalAlpha = .7;
-    const ray = size * (.30 + state.pulse * .05);
-    c.strokeStyle = 'rgba(255,236,181,.72)'; c.lineWidth = .8;
-    c.beginPath(); c.moveTo(p.x - ray, p.y); c.lineTo(p.x + ray, p.y);
-    c.moveTo(p.x, p.y - ray); c.lineTo(p.x, p.y + ray); c.stroke();
-    c.globalAlpha = 1;
+    const p = project(0, 1.91, 0, true), pulse = .97 + Math.sin(state.time * 1.15) * .025 + state.pulse * .13;
+    const size = p.scale * .76 * pulse;
+    c.globalAlpha = .78; c.drawImage(goldSprite, p.x - size / 2, p.y - size / 2, size, size);
+    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+    drawGoldStar(p.x, p.y, p.scale * .20 * pulse);
+    c.globalCompositeOperation = 'lighter';
+  }
+
+  function drawDecorations(back) {
+    const targets = getOrnamentAnchors().filter(p => p.visible && (p.z < 0) === back).sort((a, b) => a.z - b.z);
+    for (const p of targets) {
+      const r = p.radius, alpha = .38 + p.depth * .62;
+      c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = alpha * (.26 + p.pulse * .45);
+      const glowSize = r * (p.type === 'star' ? 5.2 : 3.8);
+      c.drawImage(p.type === 'star' ? goldSprite : whiteSprite, p.x - glowSize / 2, p.y - glowSize / 2, glowSize, glowSize);
+      c.globalCompositeOperation = 'source-over'; c.globalAlpha = alpha;
+      c.strokeStyle = 'rgba(227,193,120,.7)'; c.lineWidth = .65;
+      c.beginPath(); c.moveTo(p.attachment.x, p.attachment.y); c.lineTo(p.x, p.y - r * 1.15); c.stroke();
+      c.translate(p.x, p.y); c.rotate(p.swing * cosine);
+      if (p.type === 'star') {
+        drawGoldStar(0, 0, r, Math.sin(state.time * .7 + p.depth) * .07);
+      } else {
+        const colors = BAUBLE_COLORS[p.color];
+        const sphere = c.createRadialGradient(-r * .34, -r * .4, r * .03, -r * .12, -r * .12, r * 1.22);
+        sphere.addColorStop(0, colors.highlight); sphere.addColorStop(.22, colors.base);
+        sphere.addColorStop(.64, colors.base); sphere.addColorStop(1, colors.shadow);
+        c.fillStyle = sphere; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
+        c.strokeStyle = rgba(colors.highlight, .45); c.lineWidth = .55; c.stroke();
+        c.fillStyle = '#d4ad60'; c.fillRect(-r * .33, -r * 1.19, r * .66, r * .24);
+        c.strokeStyle = '#edd298'; c.lineWidth = .7;
+        c.beginPath(); c.arc(0, -r * 1.32, r * .15, Math.PI * .12, Math.PI * .88, true); c.stroke();
+        c.fillStyle = rgba(colors.highlight, .7); c.beginPath(); c.ellipse(-r * .28, -r * .36, r * .19, r * .11, -.55, 0, TAU); c.fill();
+      }
+      c.restore();
+    }
+    c.globalCompositeOperation = 'lighter'; c.globalAlpha = 1;
   }
 
   function drawBursts(dt) {
@@ -161,8 +265,8 @@ export function createParticleFallback(canvas, options, data) {
     c.setTransform(state.dpr, 0, 0, state.dpr, 0, 0); c.globalCompositeOperation = 'source-over';
     c.globalAlpha = 1; c.fillStyle = '#000'; c.fillRect(0, 0, state.width, state.height);
     c.globalCompositeOperation = 'lighter';
-    drawPoints(data.stars, 'stars'); drawPoints(data.floor, 'floor'); drawPoints(data.tree, 'tree');
-    drawRibbons(); drawPoints(data.gold, 'gold'); drawStar();
+    drawPoints(data.stars, 'stars'); drawPoints(data.floor, 'floor'); drawDecorations(true); drawPoints(data.tree, 'tree');
+    drawRibbons(); drawPoints(data.gold, 'gold'); drawDecorations(false); drawStar();
     if (state.snow) drawPoints(data.snow, 'snow');
     drawBursts(dt); c.globalCompositeOperation = 'source-over';
   }
@@ -175,6 +279,9 @@ export function createParticleFallback(canvas, options, data) {
     canvas.dataset.motion = String(state.motion); canvas.dataset.snow = String(state.snow);
     canvas.dataset.sceneTime = state.time.toFixed(2); canvas.dataset.angle = (state.angle + state.time * .065).toFixed(4);
     canvas.dataset.celebrationCount = String(state.celebrationCount); canvas.dataset.sceneStatus = 'ready';
+    canvas.dataset.baubleCount = '18'; canvas.dataset.hangingStarCount = '5'; canvas.dataset.cardAnchorCount = String(CARD_ANCHORS.length);
+    canvas.dataset.topper = 'five-point-star'; canvas.dataset.ornamentTapCount = String(state.ornamentTapCount);
+    canvas.dataset.lastOrnament = state.lastOrnament || '';
   }
 
   function render(timestamp) {
@@ -191,8 +298,8 @@ export function createParticleFallback(canvas, options, data) {
   }
 
   function requestFrame() {if (!state.frame && state.visible && !state.destroyed) state.frame = requestAnimationFrame(render);}
-  function notify(type) {
-    const event = {type};
+  function notify(type, detail = {}) {
+    const event = {type, ...detail};
     if (typeof options.onInteract === 'function') options.onInteract(event);
     if (typeof options.onInteraction === 'function' && options.onInteraction !== options.onInteract) options.onInteraction(event);
   }
@@ -226,7 +333,9 @@ export function createParticleFallback(canvas, options, data) {
     const p = state.pointer; if (!p || p.id !== event.pointerId) return;
     if (p.dragged) notify('drag');
     else if (!p.vertical && Math.hypot(event.clientX - p.startX, event.clientY - p.startY) < 12) {
-      const rect = canvas.getBoundingClientRect(); emitBurst(event.clientX - rect.left, event.clientY - rect.top, false); notify('tap');
+      const rect = canvas.getBoundingClientRect(), x = event.clientX - rect.left, y = event.clientY - rect.top;
+      const hit = hitOrnament(x, y);
+      emitBurst(x, y, false); notify('tap', hit ? {ornamentId: hit.id, ornamentType: hit.type, color: hit.color} : {});
     }
     if (canvas.hasPointerCapture?.(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
     state.pointer = null; canvas.style.cursor = 'grab';
@@ -248,15 +357,17 @@ export function createParticleFallback(canvas, options, data) {
     setSnow(value) {state.snow = Boolean(value); reflectState(); requestFrame();},
     setMotion(value) {
       state.motion = Boolean(value); state.lastTime = 0; state.lastPaint = 0;
-      if (!state.motion) {state.bursts = []; state.pulse = 0;}
+      if (!state.motion) {state.bursts = []; state.pulse = 0; ornamentHits.clear();}
       reflectState(); notifyCardAnchors(true); requestFrame();
     },
     celebrate() {const p = project(0, 1.91, 0); emitBurst(p.x, p.y, true); notify('celebrate');},
     resetView() {state.angle = .22; state.time = 0; reflectState(); notifyCardAnchors(true); requestFrame();},
-    getCardAnchors,
+    getCardAnchors, getOrnamentAnchors,
     getState() {return {renderer: 'canvas-2d-fallback', engine: 'canvas2d', primaryRenderer: 'webgl2',
       palette: state.palette, particleCount, treeParticleCount: treeCount, bloom: 'sprite-glow-fallback',
       motion: state.motion, snow: state.snow, sceneTime: state.time, angle: state.angle + state.time * .065,
+      ornamentCount: TREE_DECORATIONS.length, baubleCount: 18, hangingStarCount: 5, cardAnchorCount: CARD_ANCHORS.length, topper: 'five-point-star',
+      ornamentTapCount: state.ornamentTapCount, lastOrnament: state.lastOrnament,
       celebrationCount: state.celebrationCount, width: state.width, height: state.height, dpr: state.dpr, contextLost: false};},
     exportImage({message = 'May your wishes come true this Christmas', recipient = 'Someone Special'} = {}) {
       return new Promise((resolve, reject) => {

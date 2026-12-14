@@ -2,7 +2,7 @@
 const PUBLIC_PAGE = 'https://bagann-us.github.io/winter-wish-christmas-tree/';
 const PALETTES = new Set(['gold', 'aurora', 'rose']);
 const TRACKS = new Set(['jingle-bells', 'mistletoe', 'last-christmas']);
-const CARD_IDS = new Set(['personal', 'peace', 'magic']);
+const CARD_IDS = new Set(['personal', 'peace', 'magic', 'winter']);
 const DEFAULT_MESSAGE = 'May your wishes come true this Christmas';
 const MAX_FRAGMENT_LENGTH = 2500;
 
@@ -76,6 +76,8 @@ export function setupWishSharing(options = {}) {
   const cardButtons = Array.from(doc.querySelectorAll('#hanging-cards button[data-card]'));
   const colorButtons = Array.from(doc.querySelectorAll('.card-color-picker button[data-card-color]'));
   const cardDialog = $('card-dialog');
+  const cardArt = $('card-art');
+  const illustrations = Array.from(doc.querySelectorAll('#card-art [data-card-art]'));
   const shareDialog = $('share-dialog');
   const welcomeDialog = $('welcome-dialog');
   const listeners = [];
@@ -154,12 +156,16 @@ export function setupWishSharing(options = {}) {
   function cardContent(id) {
     const current = state();
     if (id === 'peace') return {
-      title: 'Peace & Joy', recipient: 'For you', color: 'gold',
-      message: 'May your home be filled with peace, your heart with joy, and your days with love.'
+      title: 'A Christmas Postcard', recipient: 'Someone Special', color: 'gold', art: 'peace',
+      message: 'Sending a little Christmas cheer, a warm hug, and wishes for a joyful holiday season.'
     };
     if (id === 'magic') return {
-      title: 'A Little Christmas Magic', recipient: 'For you', color: 'rose',
-      message: 'May the little moments become your favorite memories this Christmas.'
+      title: 'Home for the Holidays', recipient: 'Someone Special', color: 'rose', art: 'magic',
+      message: 'May your home be warm, your heart be light, and your holidays filled with love.'
+    };
+    if (id === 'winter') return {
+      title: 'A Winter Wonderland', recipient: 'Someone Special', color: 'pearl', art: 'winter',
+      message: 'May quiet winter days bring you peace, wonder, and a little Christmas magic.'
     };
     return {
       title: 'A Wish, Just for You',
@@ -174,9 +180,21 @@ export function setupWishSharing(options = {}) {
     if ($('card-title')) $('card-title').textContent = content.title;
     if ($('card-recipient')) $('card-recipient').textContent = `TO — ${content.recipient}`;
     if ($('card-message')) $('card-message').textContent = content.message;
+    const art = content.art || '';
+    if (cardArt) {
+      cardArt.hidden = !art;
+      cardArt.dataset.cardArt = art;
+    }
+    for (const illustration of illustrations) {
+      const visible = illustration.dataset.cardArt === art;
+      if (visible) illustration.removeAttribute('hidden');
+      else illustration.setAttribute('hidden', '');
+      illustration.setAttribute('aria-hidden', String(!visible));
+    }
     if (cardDialog) {
       cardDialog.dataset.cardColor = content.color;
       cardDialog.dataset.cardId = activeCard;
+      cardDialog.dataset.cardArt = art;
     }
   }
 

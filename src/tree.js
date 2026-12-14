@@ -5,7 +5,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { createParticleFallback, CARD_ANCHORS } from './particle-fallback.js';
+import { createParticleFallback, CARD_ANCHORS, TREE_DECORATIONS, BAUBLE_COLORS,
+  ornamentMotion, traceFivePointStar } from './particle-fallback.js';
 
 const TAU = Math.PI * 2;
 const PALETTES = {
@@ -190,17 +191,80 @@ function starTexture() {
   const image = document.createElement('canvas'); image.width = image.height = 256;
   const c = image.getContext('2d');
   const glow = c.createRadialGradient(128, 128, 0, 128, 128, 128);
-  glow.addColorStop(0, 'rgba(255,247,210,1)'); glow.addColorStop(.045, 'rgba(255,228,164,.98)');
-  glow.addColorStop(.13, 'rgba(255,199,106,.42)'); glow.addColorStop(.45, 'rgba(255,183,76,.07)');
+  glow.addColorStop(0, 'rgba(255,240,195,.64)'); glow.addColorStop(.12, 'rgba(255,215,141,.42)');
+  glow.addColorStop(.36, 'rgba(255,199,106,.16)'); glow.addColorStop(.68, 'rgba(255,183,76,.04)');
   glow.addColorStop(1, 'rgba(255,183,76,0)'); c.fillStyle = glow; c.fillRect(0, 0, 256, 256);
-  c.translate(128, 128);
-  for (let i = 0; i < 4; i++) {
-    c.rotate(Math.PI / 2); const ray = c.createLinearGradient(0, 0, 0, -94);
-    ray.addColorStop(0, 'rgba(255,251,222,.95)'); ray.addColorStop(1, 'rgba(255,211,139,0)');
-    c.fillStyle = ray; c.beginPath(); c.moveTo(-4, 0); c.lineTo(0, -100); c.lineTo(4, 0); c.fill();
-  }
+  const face = c.createLinearGradient(70, 45, 190, 210);
+  face.addColorStop(0, '#fff5d2'); face.addColorStop(.4, '#ffde91'); face.addColorStop(1, '#c18b3e');
+  traceFivePointStar(c, 128, 128, 76);
+  c.fillStyle = face; c.fill(); c.strokeStyle = '#ffe7b1'; c.lineWidth = 2; c.stroke();
   const texture = new THREE.CanvasTexture(image); texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
+}
+
+function baubleMaterial(color) {
+  return new THREE.ShaderMaterial({
+    uniforms: {uColor: {value: new THREE.Color(color)}, uDistance: {value: 6.2}, uHit: {value: 0}},
+    vertexShader: `
+      varying vec3 vNormal;
+      varying vec3 vView;
+      void main() {
+        vec4 view = modelViewMatrix * vec4(position, 1.0);
+        vNormal = normalize(normalMatrix * normal); vView = view.xyz;
+        gl_Position = projectionMatrix * view;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uDistance;
+      uniform float uHit;
+      varying vec3 vNormal;
+      varying vec3 vView;
+      void main() {
+        vec3 normal = normalize(vNormal);
+        vec3 light = normalize(vec3(-0.45, 0.72, 1.0));
+        vec3 view = normalize(-vView);
+        float diffuse = max(0.0, dot(normal, light));
+        float gleam = pow(max(0.0, dot(normal, normalize(light + view))), 52.0);
+        float rim = pow(1.0 - max(0.0, dot(normal, view)), 3.0);
+        float depth = 0.38 + smoothstep(-1.3, 1.3, vView.z + uDistance) * 0.62;
+        vec3 color = uColor * (0.28 + diffuse * 0.88) + vec3(1.0, 0.94, 0.79) * gleam * 0.82;
+        color += uColor * rim * 0.18 + vec3(0.16, 0.12, 0.05) * uHit;
+        gl_FragColor = vec4(color * (0.65 + depth * 0.35), depth);
+      }
+    `,
+    transparent: true, depthWrite: false, toneMapped: false
+  });
+}
+
+function createDecorations(group, starMap) {
+  const sphereGeometry = new THREE.SphereGeometry(1, 20, 14);
+  const capGeometry = new THREE.CylinderGeometry(1, 1, 1, 12);
+  const loopGeometry = new THREE.TorusGeometry(1, .18, 6, 16);
+  const threadGeometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, -1, 0)]);
+  const metal = new THREE.MeshBasicMaterial({color: '#dfbe79', transparent: true, opacity: .85, depthWrite: false, toneMapped: false});
+  const threadMaterial = new THREE.LineBasicMaterial({color: '#cba85e', transparent: true, opacity: .48, depthWrite: false});
+  return TREE_DECORATIONS.map(definition => {
+    const pivot = new THREE.Group(); pivot.position.set(definition.x, definition.y + definition.string, definition.z); group.add(pivot);
+    const thread = new THREE.Line(threadGeometry, threadMaterial);
+    thread.scale.y = definition.string - definition.radius * 1.25; pivot.add(thread);
+    const body = new THREE.Group(); body.position.y = -definition.string; pivot.add(body);
+    let material;
+    if (definition.type === 'bauble') {
+      material = baubleMaterial(BAUBLE_COLORS[definition.color].base);
+      const sphere = new THREE.Mesh(sphereGeometry, material); sphere.scale.setScalar(definition.radius); body.add(sphere);
+      const cap = new THREE.Mesh(capGeometry, metal);
+      cap.scale.set(definition.radius * .33, definition.radius * .24, definition.radius * .33);
+      cap.position.y = definition.radius * 1.07; body.add(cap);
+      const loop = new THREE.Mesh(loopGeometry, metal); loop.scale.setScalar(definition.radius * .16);
+      loop.position.y = definition.radius * 1.32; body.add(loop);
+    } else {
+      material = new THREE.SpriteMaterial({map: starMap, color: '#ffe5ac', transparent: true,
+        depthWrite: false, toneMapped: false});
+      const star = new THREE.Sprite(material); star.scale.setScalar(definition.radius * 3.37); body.add(star);
+    }
+    return {definition, pivot, body, material, hitAt: -100};
+  });
 }
 
 function burstGeometry(count) {
@@ -231,7 +295,8 @@ export function createChristmasScene(canvas, options = {}) {
     motion: options.motion === undefined ? !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches : Boolean(options.motion),
     angle: .22, time: 0, clock: 0, width: 0, height: 0, dpr: Math.min(window.devicePixelRatio || 1, 1.5),
     frame: 0, lastTime: 0, visible: !document.hidden, destroyed: false, contextLost: false,
-    pointer: null, lastReflection: -1, burstStart: -100, pulse: 0, celebrationCount: 0, lastCardUpdate: -Infinity};
+    pointer: null, lastReflection: -1, burstStart: -100, pulse: 0, celebrationCount: 0, lastCardUpdate: -Infinity,
+    ornamentTapCount: 0, lastOrnament: null};
   const context = canvas.getContext('webgl2', {alpha: false, antialias: false,
     powerPreference: 'high-performance', preserveDrawingBuffer: false});
   if (!context) {
@@ -281,6 +346,7 @@ export function createChristmasScene(canvas, options = {}) {
   const starMap = starTexture(), starMaterial = new THREE.SpriteMaterial({map: starMap,
     color: 0xffe2a1, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false});
   const star = new THREE.Sprite(starMaterial); star.position.set(0, 1.91, 0); star.scale.set(.68, .68, 1); group.add(star);
+  const ornaments = createDecorations(group, starMap);
   const starsMaterial = pointMaterial({twinkle: .7});
   const stars = new THREE.Points(createAtmosphere(compact ? 110 : 170, false), starsMaterial); scene.add(stars);
   const snowMaterial = pointMaterial({twinkle: .2, fall: 1});
@@ -343,6 +409,32 @@ export function createChristmasScene(canvas, options = {}) {
     try {options.onCardAnchors(getCardAnchors());} catch (_) { /* Keep rendering. */ }
   }
 
+  function getOrnamentAnchors() {
+    if (state.destroyed || state.contextLost || !state.width || !state.height) return [];
+    group.updateMatrixWorld(true); camera.updateMatrixWorld(true);
+    const focal = state.height / (2 * Math.tan(THREE.MathUtils.degToRad(20)));
+    return ornaments.map(item => {
+      item.body.getWorldPosition(cardWorld); cardView.copy(cardWorld).applyMatrix4(camera.matrixWorldInverse);
+      cardClip.copy(cardWorld).project(camera);
+      const x = (cardClip.x + 1) * state.width / 2, y = (1 - cardClip.y) * state.height / 2;
+      return {id: item.definition.id, type: item.definition.type, color: item.definition.color, x, y,
+        radius: item.definition.radius * item.body.scale.x * focal / Math.max(.8, -cardView.z),
+        depth: THREE.MathUtils.clamp(.5 + cardWorld.z / 2.6, 0, 1),
+        visible: cardView.z < -.1 && cardClip.z >= -1 && cardClip.z <= 1 &&
+          x >= -20 && x <= state.width + 20 && y >= -20 && y <= state.height + 20};
+    });
+  }
+
+  function hitOrnament(x, y) {
+    const hit = getOrnamentAnchors().filter(p => p.visible && Math.hypot(p.x - x, p.y - y) <= Math.max(12, p.radius + 4))
+      .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y) || b.depth - a.depth)[0];
+    if (!hit) return null;
+    const item = ornaments.find(ornament => ornament.definition.id === hit.id);
+    if (state.motion) item.hitAt = state.clock;
+    state.ornamentTapCount++; state.lastOrnament = hit.id;
+    return {item, ...hit};
+  }
+
   function reflectState() {
     state.lastReflection = state.clock;
     canvas.dataset.renderer = `three-webgl-${THREE.REVISION}`;
@@ -354,6 +446,9 @@ export function createChristmasScene(canvas, options = {}) {
     canvas.dataset.angle = group.rotation.y.toFixed(4);
     canvas.dataset.celebrationCount = String(state.celebrationCount);
     canvas.dataset.sceneStatus = state.contextLost ? 'context-lost' : 'ready';
+    canvas.dataset.baubleCount = '18'; canvas.dataset.hangingStarCount = '5'; canvas.dataset.cardAnchorCount = String(CARD_ANCHORS.length);
+    canvas.dataset.topper = 'five-point-star'; canvas.dataset.ornamentTapCount = String(state.ornamentTapCount);
+    canvas.dataset.lastOrnament = state.lastOrnament || '';
   }
 
   function resize() {
@@ -369,6 +464,7 @@ export function createChristmasScene(canvas, options = {}) {
     pointMaterials.forEach(material => {material.uniforms.uDpr.value = state.dpr; material.uniforms.uDistance.value = distance;});
     ribbons.forEach(line => {line.material.uniforms.uDistance.value = distance;});
     burstMaterial.uniforms.uDpr.value = state.dpr;
+    ornaments.forEach(item => {if (item.material.uniforms) item.material.uniforms.uDistance.value = distance;});
     notifyCardAnchors(true);
     requestFrame();
   }
@@ -378,6 +474,16 @@ export function createChristmasScene(canvas, options = {}) {
     floor.rotation.y = -state.time * .034;
     pointMaterials.forEach(material => {material.uniforms.uTime.value = state.time; material.uniforms.uPulse.value = state.pulse;});
     star.scale.setScalar(.68 * (.97 + Math.sin(state.time * 1.15) * .025 + state.pulse * .13));
+    ornaments.forEach(item => {
+      const motion = ornamentMotion(item.definition, state.time, state.clock, item.hitAt);
+      item.pivot.rotation.z = motion.swing; item.body.scale.setScalar(1 + motion.pulse * .12);
+      if (item.material.uniforms) item.material.uniforms.uHit.value = motion.pulse;
+      else {
+        item.body.getWorldPosition(cardWorld);
+        item.material.opacity = .38 + THREE.MathUtils.clamp(.5 + cardWorld.z / 2.6, 0, 1) * .62;
+        item.material.rotation = motion.swing + Math.sin(state.time * .7 + item.definition.phase) * .07;
+      }
+    });
     const age = state.clock - state.burstStart;
     burst.visible = state.motion && age >= 0 && age < 3;
     burstMaterial.uniforms.uAge.value = age;
@@ -399,8 +505,8 @@ export function createChristmasScene(canvas, options = {}) {
     if (!state.frame && state.visible && !state.destroyed && !state.contextLost) state.frame = requestAnimationFrame(render);
   }
 
-  function notify(type) {
-    const event = {type};
+  function notify(type, detail = {}) {
+    const event = {type, ...detail};
     if (typeof options.onInteract === 'function') options.onInteract(event);
     if (typeof options.onInteraction === 'function' && options.onInteraction !== options.onInteract) options.onInteraction(event);
   }
@@ -442,7 +548,9 @@ export function createChristmasScene(canvas, options = {}) {
         -(event.clientY - rect.top) / rect.height * 2 + 1);
       raycaster.setFromCamera(normalized, camera);
       const position = new THREE.Vector3(); raycaster.ray.intersectPlane(tapPlane, position);
-      emitBurst(position, false); notify('tap');
+      const hit = hitOrnament(event.clientX - rect.left, event.clientY - rect.top);
+      if (hit) hit.item.body.getWorldPosition(position);
+      emitBurst(position, false); notify('tap', hit ? {ornamentId: hit.id, ornamentType: hit.type, color: hit.color} : {});
     }
     if (canvas.hasPointerCapture?.(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
     state.pointer = null; canvas.style.cursor = 'grab';
@@ -476,16 +584,18 @@ export function createChristmasScene(canvas, options = {}) {
     setSnow(value) {state.snow = Boolean(value); snow.visible = state.snow; reflectState(); requestFrame();},
     setMotion(value) {
       state.motion = Boolean(value); state.lastTime = 0;
-      if (!state.motion) {state.burstStart = -100; state.pulse = 0; burst.visible = false;}
+      if (!state.motion) {state.burstStart = -100; state.pulse = 0; burst.visible = false; ornaments.forEach(item => {item.hitAt = -100;});}
       reflectState(); notifyCardAnchors(true); requestFrame();
     },
     celebrate() {emitBurst(new THREE.Vector3(0, 1.91, 0), true); notify('celebrate');},
     resetView() {state.angle = .22; state.time = 0; updateObjects(); reflectState(); notifyCardAnchors(true); requestFrame();},
-    getCardAnchors,
+    getCardAnchors, getOrnamentAnchors,
     getState() {
       return {renderer: `three-webgl-${THREE.REVISION}`, palette: state.palette, particleCount, treeParticleCount: treeCount,
         bloom: 'UnrealBloomPass', motion: state.motion, snow: state.snow, sceneTime: state.time,
         angle: group.rotation.y, celebrationCount: state.celebrationCount,
+        ornamentCount: TREE_DECORATIONS.length, baubleCount: 18, hangingStarCount: 5, cardAnchorCount: CARD_ANCHORS.length,
+        topper: 'five-point-star', ornamentTapCount: state.ornamentTapCount, lastOrnament: state.lastOrnament,
         width: state.width, height: state.height, dpr: state.dpr, contextLost: state.contextLost};
     },
     exportImage({message = 'May your wishes come true this Christmas', recipient = 'Someone Special'} = {}) {
