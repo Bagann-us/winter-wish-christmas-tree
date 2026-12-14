@@ -226,6 +226,8 @@ h1 { font-size:clamp(48px,5.6vw,80px); text-shadow:0 0 38px rgba(236,207,138,.14
 .palette-options { flex-wrap:wrap; gap:8px; max-width:1100px; }
 .palette-options button { flex:0 0 auto; min-width:auto; width:auto; font-size:13px; min-height:42px; gap:7px; padding:9px 12px; border-color:rgba(194,211,198,.12); background:rgba(8,28,35,.55); }
 .palette-options button[aria-pressed=true] { color:#fff0c9; border-color:rgba(224,198,132,.5); background:rgba(146,135,78,.1); box-shadow:0 0 22px rgba(210,197,114,.07); }
+/* Keep the centered theme rows clear of the studio's 23% desktop side column. */
+@media(min-width:761px) { .palette-options { max-width:calc(54% - 40px); } }
 .orb-ice { background:radial-gradient(circle at 30% 30%,#fff,#9ee9fa 55%,#447cbb); }
 .orb-violet { background:radial-gradient(circle at 30% 30%,#eee1ff,#a786e5 55%,#544987); }
 .orb-ruby { background:radial-gradient(circle at 30% 30%,#ffd3ca,#da5365 55%,#651f43); }
