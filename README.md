@@ -1,62 +1,64 @@
-# Winter Wish — Aurora Particle Christmas Tree
+# Winter Wish — A Christmas Memory Tree
 
-[Open the live page](https://bagann-us.github.io/winter-wish-christmas-tree/)
+[Open the video-inspired preview](https://bagann-us.github.io/winter-wish-christmas-tree/preview/)
 
-A cinematic Christmas tree formed from thousands of luminous particles, with a golden spiral, falling snow, and a quiet night sky. Red, emerald-green, and pearl-white baubles, golden five-point stars, and illustrated paper cards hang among the particles. The default palette is **Aurora Forest**; **Golden Night** and **Rose Galaxy** are available below the tree.
+[Open the existing homepage](https://bagann-us.github.io/winter-wish-christmas-tree/)
 
-## Interaction
+The new experience is published separately under `/preview/` for review. The existing homepage is preserved. Editable sources currently build the preview edition; no original song recordings or personal photos are bundled.
 
-- Drag the tree to rotate it, or let it turn slowly on its own.
-- Write a wish in the field and choose **Light a Wish** to illuminate the tree.
-- Use **Write a Wish** to personalize the recipient, message, and card color.
-- Click any of the four cards hanging on the tree: your personal wish, **A Christmas Postcard**, **Home for the Holidays**, or **A Winter Wonderland**. The illustrated cards open a larger view of their picture and greeting.
-- Switch between **Golden Night**, **Aurora Forest**, and **Rose Galaxy**, and choose a song from the music selector.
-- Snow, motion, and music have independent controls. The page honors the system's reduced-motion preference.
-- The page remembers choices made in this browser. Opening a shared wish applies the link's choices without immediately overwriting saved preferences.
+## The particle scene
 
-## Share a wish or save a card
+A real Three.js point cloud forms the tree, with layered, luminous boughs, golden spirals, a five-point star, red/green/pearl ornaments, illustrated cards, candy canes, and ribbon-wrapped gifts. A procedural butterfly leaves a trail of sparks; small particle dancers turn near the base; six-arm snow crystals drift through the night.
 
-Choose **Share Wish**, then **Copy Link** and paste the link into a message to your friend. The link carries the recipient, wish, tree palette, card color, and selected song. A draft in the wish field is applied before creating the link.
+Drag to rotate. **Scatter into Stars** opens the point cloud; **Gather the Tree** restores it. Snow and animation can be paused independently. The page honors reduced-motion preferences. The preview uses mouse and touch controls; camera-based hand tracking is not implemented.
 
-Your friend opens the link and chooses **Open Your Card** to reveal the greeting and request the selected music. **Open without music** opens it silently. Sound starts in response to a click; a browser or the video provider may still require pressing Play in the visible player.
+Seven palettes are available: **Golden Night**, **Aurora Forest**, **Rose Galaxy**, **Winter Frost**, **Violet Starlight**, **Ruby Christmas**, and **Northern Lights**. The original three remain available.
 
-The greeting is encoded in the URL fragment, with no personal-message database. **Anyone with the link can read the wish.** A normal link to the homepage does not contain a personalized greeting.
+## Photos and wish cards
 
-**Save Card** downloads a static PNG of the tree and wish. It is suitable for sending as an image, but does not contain animation, clickable cards, or music. Send the personal link for the interactive experience.
+Choose **Add Photos** to hang up to six JPG, PNG, or WebP images in gold frames. Tap a frame to enlarge it; use Previous/Next Photo to browse. Individual photos or all photos can be removed. Images are resized into bounded JPEGs and saved in the current browser when storage is available. Original files are not modified or uploaded.
 
-## Music
+The four illustrated and personal wish cards remain. **Write a Wish** edits the recipient, message, and card color. **Light a Wish** applies the inline wish and illuminates the tree.
 
-The three song choices are:
+## Music without video
 
-- **Jingle Bells** — a locally synthesized bell instrumental that works offline.
-- **Mistletoe** — the official Justin Bieber video, loaded on demand in a visible YouTube player.
-- **Last Christmas** — the official Wham! video, loaded on demand in a visible YouTube player.
+The preview uses native audio playback and contains no YouTube player or external music service.
 
-Official videos require an internet connection and remain subject to YouTube playback and availability. No original audio recordings have been uploaded or bundled in this release.
+- **Jingle Bells · Bell version** is a locally synthesized instrumental.
+- **Mistletoe — Justin Bieber** and **Last Christmas — Wham!** are original-recording slots awaiting audio files. They do not silently play a different song.
+- Select a song slot, then **Add Audio** to use an MP3 or another browser-supported audio recording. **Replace Audio** and **Remove Audio** manage that slot.
+- Native controls provide play, pause, seeking, volume, and looping. Opening a page does not start sound; pressing Music or Open Your Card requests playback.
+- Added audio is saved in IndexedDB when available. A local upload is labeled with its filename and does not certify its song or artist.
 
-For recordings supplied later, place the files in `src/audio/` and configure their track entries in the `UPLOADED_AUDIO` mapping in `src/audio-library.js`, using relative paths such as `./audio/mistletoe.mp3`. The mapping starts empty. The build copies configured files into `docs/audio/`; configured tracks use native audio controls. These audio files are separate from the HTML and must accompany it for offline playback.
+For recordings supplied for a later hosted release, place them in `src/audio/` and configure `UPLOADED_AUDIO` in `src/audio-library.js`. The mapping is currently empty. The build copies configured files beside the selected output; these assets must accompany the HTML.
 
-## Rendering
+## Three ways to share
 
-On browsers with WebGL 2, the tree is a genuine Three.js point cloud rendered on the GPU. It uses shader-driven point sprites, perspective depth, and `UnrealBloomPass` postprocessing. It does not use a tree texture, a solid tree model, or external image assets.
+| Action | What it includes |
+| --- | --- |
+| **Share Wish** | A link containing the recipient, message, colors, and song selection. Local photos and audio are not included. |
+| **Save Card** | A static PNG of the particle tree and greeting. It does not include interactive frames or music. |
+| **Download Tree** | A standalone HTML keepsake containing the current wish, added photos, and locally added audio. |
 
-When WebGL 2 is unavailable, the same seeded particle geometry is projected into Canvas 2D, with sprite glow instead of GPU Bloom. The controls and PNG export remain available. This compatibility mode reports its actual renderer in the canvas data attributes.
+Photos and audio are not uploaded to a server. To send them together, send the downloaded HTML file and open it in a browser. Anyone with a personal wish link can read its greeting. Configured hosted audio assets, if supplied later, are not automatically embedded by Download Tree; local uploads are.
 
-## Single-file deployment
+A downloaded tree keeps its embedded photos and audio separate from the browser's normal tree. Download it again to preserve edits to that copy. Links created from a downloaded preview use the public `/preview/` URL. All page text is English.
 
-`docs/index.html` contains all styles, application code, Three.js, Bloom postprocessing, and a data-URI favicon. The core tree, themes, wishes, PNG export, and synthesized **Jingle Bells** work as a standalone HTML file in a modern browser, without a CDN or external assets. WebGL 2 enables the full GPU Bloom effect. Optional official videos require the network; any configured audio uploads are deployed as separate files.
+## Rendering and validation
 
-Editable sources live in `src/`. To rebuild the deployed file:
+WebGL 2 browsers use Three.js shaders and `UnrealBloomPass`. When WebGL 2 is unavailable, the same deterministic geometry is projected into Canvas 2D with sprite glow. The compatibility mode supports themes, rotation, ornaments, butterfly, snow, scatter/gather, and PNG export. It reports the actual renderer in DOM data attributes.
+
+This preview was checked in a browser with WebGL disabled, including photo upload/navigation/removal/persistence, native audio playback/removal/persistence, seven palettes, wishes, sharing, PNG export, embedded-media HTML export, and a phone-width layout. No application console errors were observed. GPU Bloom was not directly validated in that browser.
+
+## Build and publish
+
+Dependencies are pinned: Three.js 0.180.0 and esbuild 0.25.12. The core HTML bundles its scripts, styles, SVG art, favicon, and Three.js; no CDN is required.
 
 ```sh
 npm ci
-npm run build
+npm run build:preview
 ```
 
-Build dependencies are pinned in `package-lock.json` and are required only for editing and rebuilding.
+This writes `docs/preview/index.html`, preserving the existing `docs/index.html`. After review, `npm run build` writes the same new experience to the homepage with its corresponding sharing URL.
 
-GitHub Pages publishes **main → /docs**. `.nojekyll` keeps the deployment static.
-
-## Third-party license
-
-Three.js is distributed under the MIT license. Its license notice is preserved inside the generated HTML and in `THIRD_PARTY_NOTICES.txt`.
+GitHub Pages publishes `main` from `/docs`. `.nojekyll` keeps it static. Three.js is MIT licensed; its notice is retained in the HTML and `THIRD_PARTY_NOTICES.txt`.

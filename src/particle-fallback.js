@@ -6,7 +6,9 @@ const TAU = Math.PI * 2;
 // Shared by the GPU and compatibility renderers so the hanging cards occupy
 // the same points on the particle tree. These are UI anchors, not new foliage.
 export const CARD_ANCHORS = Object.freeze([
-  ['personal', .33, 2.80], ['peace', .50, .25], ['magic', .68, 2.45], ['winter', .83, .45]
+  ['personal', .33, 2.80], ['peace', .50, .25], ['magic', .68, 2.45], ['winter', .83, .45],
+  ['photo-0', .24, .35], ['photo-1', .41, 3.85], ['photo-2', .55, 1.60],
+  ['photo-3', .66, 5.45], ['photo-4', .78, 3.55], ['photo-5', .88, 1.12]
 ].map(([id, tier, angle]) => {
   const radius = 1.30 * Math.pow(tier, .87) * .88;
   return Object.freeze({id, x: Math.cos(angle) * radius,
@@ -37,6 +39,96 @@ export const TREE_DECORATIONS = Object.freeze([
     Object.freeze({id: `star-${i + 1}`, type: 'star', color: 'gold', ...decorationPoint(tier, angle),
       radius: .10 + i % 3 * .012, string: .19, phase: i * 1.91 + .8}))
 ]);
+
+export const BASE_GIFTS = Object.freeze([
+  {x: -.78, y: -1.64, z: .31, width: .38, height: .29, depth: .28, color: '#be2946', ribbon: '#f5d395'},
+  {x: -.38, y: -1.70, z: .74, width: .30, height: .21, depth: .25, color: '#ebcd87', ribbon: '#b52643'},
+  {x: .17, y: -1.66, z: .80, width: .32, height: .28, depth: .30, color: '#167b5e', ribbon: '#f4d28c'},
+  {x: .60, y: -1.58, z: .42, width: .36, height: .40, depth: .31, color: '#b92b48', ribbon: '#f3dfaa'},
+  {x: .91, y: -1.70, z: -.08, width: .27, height: .21, depth: .26, color: '#d8bf76', ribbon: '#376d5a'}
+]);
+export const CANDY_CANES = Object.freeze([
+  {x: -.93, y: -1.19, z: .35, scale: .62, lean: -.20},
+  {x: .91, y: -.99, z: -.20, scale: .54, lean: .24}
+]);
+export function candyCanePoints() {
+  const points = [];
+  for (let i = 0; i <= 20; i++) points.push({x: .13, y: -.50 + i / 20 * .73, z: 0});
+  for (let i = 1; i <= 22; i++) {
+    const a = i / 22 * Math.PI;
+    points.push({x: Math.cos(a) * .13, y: .23 + Math.sin(a) * .13, z: 0});
+  }
+  for (let i = 1; i <= 5; i++) points.push({x: -.13, y: .23 - i / 5 * .11, z: 0});
+  return points;
+}
+
+// The same procedural wing points and orbit are rendered by WebGL and Canvas.
+export function createButterflySamples(compact = false) {
+  let seed = 852512;
+  const rng = () => {seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296;};
+  const samples = [], count = compact ? 62 : 105;
+  for (const side of [-1, 1]) for (let wing = 0; wing < 2; wing++) {
+    for (let i = 0; i < count; i++) {
+      const a = rng() * TAU, edge = i % 4 === 0, r = edge ? 1 : Math.sqrt(rng());
+      const x = (wing ? .17 : .23) + Math.cos(a) * (wing ? .18 : .25) * r;
+      const y = (wing ? -.17 : .17) + Math.sin(a) * (wing ? .19 : .30) * r;
+      samples.push({x: x * side, y, side, size: edge ? 2.8 : 2.0, phase: rng() * TAU,
+        color: edge ? '#f9efd8' : ['#9affdf', '#e4c3ff', '#ffe1a0', '#a3d6ff'][i % 4]});
+    }
+  }
+  for (let i = 0; i < 20; i++) samples.push({x: 0, y: -.20 + i / 19 * .42,
+    side: 0, size: 2.7, phase: i * .4, color: '#fff4cc'});
+  for (let side of [-1, 1]) for (let i = 1; i < 13; i++) samples.push({x: side * i * .007,
+    y: .21 + i * .012, side: 0, size: 1.9, phase: i, color: '#fff0cb'});
+  return samples;
+}
+export function butterflyPoint(sample, time) {
+  const orbit = time * .24 + .65;
+  const flap = .24 + .76 * (.5 + Math.sin(time * 5.1) * .5);
+  const x = sample.x * flap, z = Math.abs(sample.x) * (1 - flap) * .76;
+  const yaw = -.35 + Math.sin(orbit) * .60;
+  return {x: Math.cos(orbit) * 1.67 + x * Math.cos(yaw) + z * Math.sin(yaw),
+    y: .12 + Math.sin(orbit * 1.45) * .76 + sample.y + Math.sin(time * 1.4) * .06,
+    z: Math.sin(orbit) * .73 + z * Math.cos(yaw) - x * Math.sin(yaw)};
+}
+
+export function createDancerSamples(compact = false) {
+  const points = [], density = compact ? 12 : 18;
+  const line = (a, b, width = .012) => {
+    for (let i = 0; i < density; i++) {
+      const t = i / (density - 1), jitter = Math.sin(i * 8.1) * width;
+      points.push({x: a[0] + (b[0] - a[0]) * t + jitter,
+        y: a[1] + (b[1] - a[1]) * t, z: Math.cos(i * 5.4) * width, size: 2.1});
+    }
+  };
+  for (const [x, y] of [[-.13, .33], [.14, .35]]) {
+    for (let i = 0; i < density * 3; i++) {
+      const a = i * 2.399963, elevation = -1 + 2 * i / (density * 3 - 1);
+      const ring = Math.sqrt(1 - elevation * elevation);
+      points.push({x: x + Math.cos(a) * ring * .055, y: y + elevation * .064,
+        z: Math.sin(a) * ring * .055, size: 2.0});
+    }
+  }
+  // A flowing skirt and two linked, gently turning figures.
+  for (let row = 0; row < 12; row++) for (let i = 0; i < density + 5; i++) {
+    const t = row / 11, a = i / (density + 5) * TAU, radius = .045 + t * .14;
+    points.push({x: -.13 + Math.cos(a) * radius, y: .08 - t * .35 + Math.sin(a * 3) * t * .02,
+      z: Math.sin(a) * radius, size: 1.8});
+  }
+  line([-.13, .27], [-.13, .08], .026); line([.14, .28], [.14, -.02], .037);
+  line([-.15, -.27], [-.19, -.40]); line([-.08, -.27], [-.03, -.39]);
+  line([.11, -.02], [.03, -.39]); line([.18, -.02], [.26, -.38]);
+  line([-.15, .23], [-.31, .16]); line([-.31, .16], [-.10, .07]);
+  line([-.10, .23], [.18, .21]); line([.10, .23], [-.13, .15]);
+  line([.18, .24], [.30, .10]); line([.30, .10], [.02, .10]);
+  return points;
+}
+export function dancerPoint(sample, time) {
+  const turn = time * .48, cos = Math.cos(turn), sin = Math.sin(turn);
+  return {x: -1.16 + (sample.x * cos + sample.z * sin) * .79,
+    y: -1.36 + sample.y * .79 + Math.sin(time * 1.44) * .015,
+    z: .48 + (sample.z * cos - sample.x * sin) * .79};
+}
 
 export function ornamentMotion(decoration, time, clock, hitAt = -100) {
   const age = clock - hitAt;
@@ -71,13 +163,16 @@ export function createParticleFallback(canvas, options, data) {
   const c = canvas.getContext('2d', {alpha: false});
   if (!c) throw new Error('This browser does not provide a canvas renderer.');
   const treeCount = data.tree.positions.length / 3;
-  const particleCount = ['tree', 'floor', 'gold', 'stars', 'snow'].reduce((sum, key) => sum + data[key].positions.length / 3, 0);
+  const butterflySamples = createButterflySamples(canvas.getBoundingClientRect().width < 620);
+  const butterflySprites = new Map([...new Set(butterflySamples.map(sample => sample.color))].map(color => [color, glowSprite(color)]));
+  const dancerSamples = createDancerSamples(canvas.getBoundingClientRect().width < 620), dancerSprite = glowSprite('#cfbef4');
+  const particleCount = ['tree', 'floor', 'gold', 'stars', 'snow'].reduce((sum, key) => sum + data[key].positions.length / 3, 0) + butterflySamples.length + 48 + dancerSamples.length;
   const state = {palette: data.palettes[options.palette] ? options.palette : 'aurora',
     motion: options.motion === undefined ? !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches : Boolean(options.motion),
     snow: options.snow !== false, time: 0, clock: 0, angle: .22, width: 0, height: 0, dpr: 1,
     frame: 0, lastTime: 0, lastPaint: 0, lastReflection: -1, destroyed: false, visible: !document.hidden,
     pointer: null, bursts: [], pulse: 0, celebrationCount: 0, lastCardUpdate: -Infinity,
-    ornamentTapCount: 0, lastOrnament: null};
+    ornamentTapCount: 0, lastOrnament: null, scattered: false, scatterProgress: 0};
   const ornamentHits = new Map();
   let focal = 0, distance = 6.15, cosine = 1, sine = 0, sprites = [];
   const goldSprite = glowSprite('#ffd486'), whiteSprite = glowSprite('#cfedf0');
@@ -102,7 +197,8 @@ export function createParticleFallback(canvas, options, data) {
     const angle = state.angle + state.time * .065;
     cosine = Math.cos(angle); sine = Math.sin(angle);
     return CARD_ANCHORS.map(anchor => {
-      const p = project(anchor.x, anchor.y, anchor.z, true);
+      const spread = 1 + state.scatterProgress * 1.25;
+      const p = project(anchor.x * spread, anchor.y * (1 - state.scatterProgress * .1), anchor.z * spread, true);
       return {id: anchor.id, x: p.x, y: p.y,
         depth: Math.min(1, Math.max(0, .5 + p.z / 2.6)),
         scale: Math.min(1.22, Math.max(.8, distance / p.depth)),
@@ -161,6 +257,11 @@ export function createParticleFallback(canvas, options, data) {
     const floorAngle = -state.time * .034, floorCos = Math.cos(floorAngle), floorSin = Math.sin(floorAngle);
     for (let i = 0; i < positions.length / 3; i++) {
       let x = positions[i * 3], y = positions[i * 3 + 1], z = positions[i * 3 + 2];
+      if ((type === 'tree' || type === 'gold') && state.scatterProgress > 0 && points.scatter) {
+        x += (points.scatter[i * 3] - x) * state.scatterProgress;
+        y += (points.scatter[i * 3 + 1] - y) * state.scatterProgress;
+        z += (points.scatter[i * 3 + 2] - z) * state.scatterProgress;
+      }
       if (type === 'snow') {
         y = ((y - state.time * (.07 + points.phases[i] * .017) + 3.8) % 7.6 + 7.6) % 7.6 - 3.8;
         x += Math.sin(state.time * .16 + points.phases[i]) * .07;
@@ -174,19 +275,24 @@ export function createParticleFallback(canvas, options, data) {
       let size = points.sizes[i] * 6.2 / p.depth * 2.1;
       let sprite = whiteSprite;
       if (type === 'tree') {
-        sprite = sprites[points.colorIndices[i]]; alpha *= (.7 + front * .3) * points.energy[i] * .76;
+        sprite = sprites[points.colorIndices[i]]; alpha *= (.7 + front * .3) * points.energy[i] * .86;
       } else if (type === 'floor') {
         sprite = sprites[points.colorIndices[i]]; alpha *= points.energy[i] * .7;
       } else if (type === 'gold') {sprite = goldSprite; alpha *= front; size *= 1.12;}
       else if (type === 'stars') alpha *= .6;
       else alpha *= .7;
       c.globalAlpha = Math.min(.95, alpha);
+      if (type === 'snow' && points.sizes[i] > 5) {
+        drawSnowCrystal(p.x, p.y, size * .42, points.phases[i] + state.time * .11);
+        continue;
+      }
       c.drawImage(sprite, p.x - size / 2, p.y - size / 2, size, size);
     }
     c.globalAlpha = 1;
   }
 
   function drawRibbons() {
+    c.globalAlpha = 1 - state.scatterProgress;
     data.ribbons.forEach((positions, ribbonIndex) => {
       for (let side = 0; side < 2; side++) {
         c.beginPath(); let connected = false;
@@ -201,6 +307,7 @@ export function createParticleFallback(canvas, options, data) {
         c.lineWidth = ribbonIndex ? .45 : .75; c.stroke();
       }
     });
+    c.globalAlpha = 1;
   }
 
   function drawGoldStar(x, y, radius, rotation = 0) {
@@ -213,10 +320,10 @@ export function createParticleFallback(canvas, options, data) {
   function drawStar() {
     const p = project(0, 1.91, 0, true), pulse = .97 + Math.sin(state.time * 1.15) * .025 + state.pulse * .13;
     const size = p.scale * .76 * pulse;
-    c.globalAlpha = .78; c.drawImage(goldSprite, p.x - size / 2, p.y - size / 2, size, size);
-    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+    c.globalAlpha = .78 * (1 - state.scatterProgress * .85); c.drawImage(goldSprite, p.x - size / 2, p.y - size / 2, size, size);
+    c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1 - state.scatterProgress * .85;
     drawGoldStar(p.x, p.y, p.scale * .20 * pulse);
-    c.globalCompositeOperation = 'lighter';
+    c.globalCompositeOperation = 'lighter'; c.globalAlpha = 1;
   }
 
   function drawDecorations(back) {
@@ -249,6 +356,91 @@ export function createParticleFallback(canvas, options, data) {
     c.globalCompositeOperation = 'lighter'; c.globalAlpha = 1;
   }
 
+  function drawSnowCrystal(x, y, radius, rotation) {
+    c.save(); c.translate(x, y); c.rotate(rotation); c.strokeStyle = '#ccebf3'; c.lineWidth = .7;
+    c.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3, cos = Math.cos(a), sin = Math.sin(a);
+      c.moveTo(0, 0); c.lineTo(cos * radius, sin * radius);
+      for (const side of [-1, 1]) {
+        const bx = cos * radius * .52, by = sin * radius * .52;
+        c.moveTo(bx, by); c.lineTo(bx + Math.cos(a + side * .65) * radius * .31,
+          by + Math.sin(a + side * .65) * radius * .31);
+      }
+    }
+    c.stroke(); c.restore();
+  }
+
+  function drawBaseDecorations() {
+    const face = (points, color, alpha = 1) => {
+      c.beginPath(); points.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y));
+      c.closePath(); c.fillStyle = color; c.globalAlpha = alpha; c.fill();
+    };
+    c.save(); c.globalCompositeOperation = 'source-over';
+    const gifts = BASE_GIFTS.map(gift => ({...gift, projected: project(gift.x, gift.y, gift.z, true)})).sort((a, b) => a.projected.z - b.projected.z);
+    for (const gift of gifts) {
+      const w = gift.width / 2, h = gift.height / 2, d = gift.depth / 2;
+      const corners = [];
+      for (let y of [-h, h]) for (let z of [-d, d]) for (let x of [-w, w]) corners.push(project(gift.x + x, gift.y + y, gift.z + z, true));
+      const alpha = .65 + Math.max(0, gift.projected.z) * .25;
+      face([corners[0], corners[1], corners[5], corners[4]], gift.color, alpha * .85);
+      face([corners[2], corners[3], corners[7], corners[6]], gift.color, alpha);
+      face([corners[0], corners[2], corners[6], corners[4]], gift.color, alpha * .72);
+      face([corners[1], corners[3], corners[7], corners[5]], gift.color, alpha * .8);
+      face([corners[4], corners[5], corners[7], corners[6]], gift.color, alpha);
+      const line = (a, b, width) => {c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.lineWidth = width; c.stroke();};
+      c.globalAlpha = alpha; c.strokeStyle = gift.ribbon;
+      const r = gift.projected.scale * .048;
+      for (const z of [-d, d]) line(project(gift.x, gift.y - h, gift.z + z, true), project(gift.x, gift.y + h, gift.z + z, true), r);
+      line(project(gift.x, gift.y + h, gift.z - d, true), project(gift.x, gift.y + h, gift.z + d, true), r);
+      line(project(gift.x - w, gift.y + h, gift.z, true), project(gift.x + w, gift.y + h, gift.z, true), r);
+      const top = project(gift.x, gift.y + h + .015, gift.z, true);
+      c.lineWidth = .9; c.beginPath(); c.ellipse(top.x - 3.3, top.y - 1.5, 3.6, 2.3, -.3, 0, TAU);
+      c.ellipse(top.x + 3.3, top.y - 1.5, 3.6, 2.3, .3, 0, TAU); c.stroke();
+    }
+    const path = candyCanePoints();
+    for (const cane of CANDY_CANES) {
+      const points = path.map(point => {
+        const x = point.x * cane.scale, y = point.y * cane.scale;
+        return project(cane.x + x * Math.cos(cane.lean) - y * Math.sin(cane.lean),
+          cane.y + y * Math.cos(cane.lean) + x * Math.sin(cane.lean), cane.z, true);
+      });
+      c.lineCap = 'round'; c.lineWidth = Math.max(2.3, points[0].scale * cane.scale * .068);
+      c.globalAlpha = .88;
+      for (let i = 1; i < points.length; i++) {
+        c.strokeStyle = Math.floor(i / 3) % 2 ? '#df3754' : '#fff0d7';
+        c.beginPath(); c.moveTo(points[i - 1].x, points[i - 1].y); c.lineTo(points[i].x, points[i].y); c.stroke();
+      }
+    }
+    c.restore(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 1;
+  }
+
+  function drawButterfly() {
+    for (let i = 47; i >= 0; i--) {
+      const p3 = butterflyPoint({x: 0, y: 0}, state.time - i * .045);
+      const p = project(p3.x + Math.sin(i * 2.4) * .045, p3.y + Math.cos(i * 1.9) * .045, p3.z);
+      const size = (3 + i % 3) * 6.2 / p.depth;
+      c.globalAlpha = .20 * (1 - i / 48); c.drawImage(sprites[2], p.x - size / 2, p.y - size / 2, size, size);
+    }
+    for (const sample of butterflySamples) {
+      const p3 = butterflyPoint(sample, state.time), p = project(p3.x, p3.y, p3.z);
+      const size = sample.size * 6.2 / p.depth * 1.65;
+      c.globalAlpha = .64 + Math.sin(sample.phase + state.time) * .14;
+      c.drawImage(butterflySprites.get(sample.color), p.x - size / 2, p.y - size / 2, size, size);
+    }
+    c.globalAlpha = 1;
+  }
+
+  function drawDancers() {
+    for (const sample of dancerSamples) {
+      const p3 = dancerPoint(sample, state.time), p = project(p3.x, p3.y, p3.z);
+      const size = sample.size * 6.2 / p.depth * 1.7;
+      c.globalAlpha = .45;
+      c.drawImage(dancerSprite, p.x - size / 2, p.y - size / 2, size, size);
+    }
+    c.globalAlpha = 1;
+  }
+
   function drawBursts(dt) {
     for (let i = state.bursts.length - 1; i >= 0; i--) {
       const p = state.bursts[i]; p.life -= dt;
@@ -267,6 +459,7 @@ export function createParticleFallback(canvas, options, data) {
     c.globalCompositeOperation = 'lighter';
     drawPoints(data.stars, 'stars'); drawPoints(data.floor, 'floor'); drawDecorations(true); drawPoints(data.tree, 'tree');
     drawRibbons(); drawPoints(data.gold, 'gold'); drawDecorations(false); drawStar();
+    drawBaseDecorations(); drawButterfly(); drawDancers();
     if (state.snow) drawPoints(data.snow, 'snow');
     drawBursts(dt); c.globalCompositeOperation = 'source-over';
   }
@@ -282,6 +475,9 @@ export function createParticleFallback(canvas, options, data) {
     canvas.dataset.baubleCount = '18'; canvas.dataset.hangingStarCount = '5'; canvas.dataset.cardAnchorCount = String(CARD_ANCHORS.length);
     canvas.dataset.topper = 'five-point-star'; canvas.dataset.ornamentTapCount = String(state.ornamentTapCount);
     canvas.dataset.lastOrnament = state.lastOrnament || '';
+    canvas.dataset.scattered = String(state.scattered); canvas.dataset.scatterProgress = state.scatterProgress.toFixed(3);
+    canvas.dataset.butterfly = 'procedural-particle-wings'; canvas.dataset.snowShape = 'six-arm-crystal';
+    canvas.dataset.dancers = 'particle-waltz'; canvas.dataset.giftCount = String(BASE_GIFTS.length); canvas.dataset.candyCaneCount = String(CANDY_CANES.length);
   }
 
   function render(timestamp) {
@@ -291,10 +487,12 @@ export function createParticleFallback(canvas, options, data) {
     const dt = state.lastTime ? Math.min((timestamp - state.lastTime) / 1000, .07) : 0;
     state.lastTime = timestamp; state.lastPaint = timestamp; state.clock += dt;
     if (state.motion) state.time += dt;
+    state.scatterProgress += ((state.scattered ? 1 : 0) - state.scatterProgress) * Math.min(1, dt * 3.2);
+    if (Math.abs(state.scatterProgress - (state.scattered ? 1 : 0)) < .001) state.scatterProgress = state.scattered ? 1 : 0;
     state.pulse = Math.max(0, state.pulse - dt * .65); paint(dt);
     notifyCardAnchors(!state.motion);
     if (state.clock - state.lastReflection >= .5 || !state.motion) reflectState();
-    if (state.motion || state.bursts.length || state.pulse > 0) requestFrame();
+    if (state.motion || state.bursts.length || state.pulse > 0 || Math.abs(state.scatterProgress - (state.scattered ? 1 : 0)) > .001) requestFrame();
   }
 
   function requestFrame() {if (!state.frame && state.visible && !state.destroyed) state.frame = requestAnimationFrame(render);}
@@ -354,18 +552,23 @@ export function createParticleFallback(canvas, options, data) {
 
   return {
     setPalette(name) {if (data.palettes[name] && !state.destroyed) {state.palette = name; updatePalette(); reflectState(); requestFrame();}},
+    setScattered(value) {
+      state.scattered = Boolean(value); if (!state.motion) state.scatterProgress = state.scattered ? 1 : 0;
+      reflectState(); notifyCardAnchors(true); requestFrame(); notify('scatter', {scattered: state.scattered});
+    },
     setSnow(value) {state.snow = Boolean(value); reflectState(); requestFrame();},
     setMotion(value) {
       state.motion = Boolean(value); state.lastTime = 0; state.lastPaint = 0;
-      if (!state.motion) {state.bursts = []; state.pulse = 0; ornamentHits.clear();}
+      if (!state.motion) {state.scatterProgress = state.scattered ? 1 : 0; state.bursts = []; state.pulse = 0; ornamentHits.clear();}
       reflectState(); notifyCardAnchors(true); requestFrame();
     },
     celebrate() {const p = project(0, 1.91, 0); emitBurst(p.x, p.y, true); notify('celebrate');},
-    resetView() {state.angle = .22; state.time = 0; reflectState(); notifyCardAnchors(true); requestFrame();},
+    resetView() {state.angle = .22; state.time = 0; state.scattered = false; state.scatterProgress = 0; reflectState(); notifyCardAnchors(true); requestFrame();},
     getCardAnchors, getOrnamentAnchors,
     getState() {return {renderer: 'canvas-2d-fallback', engine: 'canvas2d', primaryRenderer: 'webgl2',
       palette: state.palette, particleCount, treeParticleCount: treeCount, bloom: 'sprite-glow-fallback',
       motion: state.motion, snow: state.snow, sceneTime: state.time, angle: state.angle + state.time * .065,
+      scattered: state.scattered, scatterProgress: state.scatterProgress, butterfly: true, dancers: true, giftCount: BASE_GIFTS.length, candyCaneCount: CANDY_CANES.length,
       ornamentCount: TREE_DECORATIONS.length, baubleCount: 18, hangingStarCount: 5, cardAnchorCount: CARD_ANCHORS.length, topper: 'five-point-star',
       ornamentTapCount: state.ornamentTapCount, lastOrnament: state.lastOrnament,
       celebrationCount: state.celebrationCount, width: state.width, height: state.height, dpr: state.dpr, contextLost: false};},

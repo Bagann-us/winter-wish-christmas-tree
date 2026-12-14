@@ -1,5 +1,5 @@
 import { readSharedWish, setupWishSharing } from './wish-sharing.js';
-import { UPLOADED_AUDIO } from './audio-library.js';
+import { UPLOADED_AUDIO, validateAudioFile, readStoredAudio, saveStoredAudio, deleteStoredAudio } from './audio-library.js';
 
 (() => {
   'use strict';
@@ -17,17 +17,25 @@ import { UPLOADED_AUDIO } from './audio-library.js';
   const PALETTE_NAMES = {
     gold: 'Golden Night',
     aurora: 'Aurora Forest',
-    rose: 'Rose Galaxy'
+    rose: 'Rose Galaxy',
+    ice: 'Winter Frost',
+    violet: 'Violet Starlight',
+    ruby: 'Ruby Christmas',
+    rainbow: 'Northern Lights'
   };
   const PALETTE_COLORS = {
     gold: ['#e7c382', '#9dbfa4', '#ffdf9d'],
     aurora: ['#9bded3', '#a6b7f1', '#b3eee0'],
-    rose: ['#efb2c9', '#cbb7ea', '#ffd2dd']
+    rose: ['#efb2c9', '#cbb7ea', '#ffd2dd'],
+    ice: ['#d7f1ff', '#b9d9ef', '#f5fbff'],
+    violet: ['#d7b1f5', '#9ebcf3', '#ebd6ff'],
+    ruby: ['#ffb7bb', '#d98d9e', '#ffdad0'],
+    rainbow: ['#bdedd2', '#b8b5ef', '#f7d09e']
   };
   const FALLBACK_TRACKS = {
     'jingle-bells': { name: 'Jingle Bells', source: 'synth', detail: 'Gentle bell instrumental' },
-    mistletoe: { name: 'Mistletoe', source: 'youtube', artist: 'Justin Bieber', videoId: 'LUjn3RpkcKY' },
-    'last-christmas': { name: 'Last Christmas', source: 'youtube', artist: 'Wham!', videoId: 'E8gmARGvPlI' }
+    mistletoe: { name: 'Mistletoe', source: 'pending', artist: 'Justin Bieber' },
+    'last-christmas': { name: 'Last Christmas', source: 'pending', artist: 'Wham!' }
   };
   function configuredAudio(entry) {
     if (!entry || typeof entry !== 'object' || typeof entry.src !== 'string' || !entry.src.trim()) return null;
@@ -45,7 +53,7 @@ import { UPLOADED_AUDIO } from './audio-library.js';
       };
     } catch (_) { return null; }
   }
-  const TRACKS = Object.freeze(Object.fromEntries(Object.entries(FALLBACK_TRACKS).map(([id, fallback]) => {
+  const BASE_TRACKS = Object.freeze(Object.fromEntries(Object.entries(FALLBACK_TRACKS).map(([id, fallback]) => {
     const supplied = Object.hasOwn(UPLOADED_AUDIO, id) ? configuredAudio(UPLOADED_AUDIO[id]) : null;
     return [id, supplied ? {
       ...fallback, source: 'audio', src: supplied.src, type: supplied.type,
@@ -58,6 +66,10 @@ import { UPLOADED_AUDIO } from './audio-library.js';
     const canvas = $('christmas-tree');
     if (!canvas) return;
 
+    const TRACKS = { ...BASE_TRACKS };
+    const localRecordings = new Map();
+    const pendingAudioWrites = new Map();
+    let audioSelectionGeneration = 0;
     const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let stored = {};
     try {
@@ -73,7 +85,7 @@ import { UPLOADED_AUDIO } from './audio-library.js';
     const state = {
       palette: Object.hasOwn(PALETTE_NAMES, stored.palette) ? stored.palette : DEFAULTS.palette,
       track: Object.hasOwn(TRACKS, stored.track) ? stored.track : DEFAULTS.track,
-      cardColor: Object.hasOwn(PALETTE_NAMES, stored.cardColor) ? stored.cardColor : DEFAULTS.cardColor,
+      cardColor: ['gold', 'aurora', 'rose'].includes(stored.cardColor) ? stored.cardColor : DEFAULTS.cardColor,
       snow: typeof stored.snow === 'boolean' ? stored.snow : DEFAULTS.snow,
       motion: typeof stored.motion === 'boolean' ? stored.motion : !motionQuery?.matches,
       recipient: cleanText(stored.recipient, DEFAULTS.recipient, 30),
@@ -93,10 +105,9 @@ import { UPLOADED_AUDIO } from './audio-library.js';
     let audio = null;
     let exporting = false;
     let celebrationCount = 0;
-    let videoFrame = null;
+    let scattered = false;
     let audioPlayer = null;
     let playbackState = 'idle';
-    let videoLoadTimeout = null;
 
     function persist() {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) { /* Keep working without storage. */ }
@@ -131,36 +142,49 @@ import { UPLOADED_AUDIO } from './audio-library.js';
       document.documentElement.dataset.motion = state.motion ? 'on' : 'off';
       setToggle('snow-toggle', state.snow, state.snow ? 'Turn snow off' : 'Turn snow on');
       setToggle('motion-toggle', state.motion, state.motion ? 'Pause animation' : 'Play animation');
-      const videoOpen = Boolean(videoFrame);
-      const musicActive = soundOn || videoOpen || (Boolean(audioPlayer) && musicRequested);
-      setToggle('sound-toggle', musicActive, videoOpen ? 'Close the music player' : soundOn || musicRequested ? 'Pause Christmas music' : 'Play Christmas music');
+      if ($('scatter-button')) {
+        $('scatter-button').textContent = scattered ? 'Gather the Tree' : 'Scatter into Stars';
+        $('scatter-button').setAttribute('aria-pressed', String(scattered));
+      }
+      const musicActive = soundOn || musicRequested;
+      setToggle('sound-toggle', musicActive, musicActive ? 'Pause Christmas music' : 'Play Christmas music');
       if ($('sound-toggle')) $('sound-toggle').dataset.playback = playbackState;
-      setToggle('card-music-toggle', musicActive, videoOpen ? 'Close music player' : soundOn || musicRequested ? 'Pause music' : 'Play music');
-      if ($('card-music-toggle')) $('card-music-toggle').textContent = videoOpen ? 'Close music player' : soundOn || musicRequested ? 'Pause music' : 'Play music';
+      setToggle('card-music-toggle', musicActive, musicActive ? 'Pause music' : 'Play music');
+      if ($('card-music-toggle')) $('card-music-toggle').textContent = musicActive ? 'Pause music' : 'Play music';
       if ($('song-select')) {
         $('song-select').value = state.track;
         for (const option of $('song-select').options || []) {
           const optionTrack = TRACKS[option.value];
-          if (optionTrack?.source === 'audio') option.textContent = `${optionTrack.name}${optionTrack.artist ? ` — ${optionTrack.artist}` : ''} · Original recording`;
+          if (!optionTrack) continue;
+          const suffix = optionTrack.local ? 'Your audio' : optionTrack.source === 'synth' ? 'Bell version' : optionTrack.source === 'pending' ? 'Add audio' : 'Audio recording';
+          option.textContent = `${optionTrack.name}${optionTrack.artist ? ` — ${optionTrack.artist}` : ''} · ${suffix}`;
         }
       }
       const track = TRACKS[state.track];
       if ($('music-status')) {
         const statuses = {
-          idle: `${track.name} selected. Press Music to listen.`,
+          idle: track.source === 'pending' ? `Add an audio file to play ${track.name} here.` : `${track.name} selected. Press Music to listen.`,
           loading: 'Starting the music…',
-          playing: track.source === 'audio' ? `Playing ${track.name}${track.artist ? ` — ${track.artist}` : ''}.` : 'Playing Jingle Bells — gentle bell instrumental.',
-          paused: `${track.name} is paused. Press Play to continue.`,
-          ended: `${track.name} has finished. Press Play to listen again.`,
+          playing: track.source === 'audio' ? `Playing ${track.local ? track.fileName : track.name}${!track.local && track.artist ? ` — ${track.artist}` : ''}.` : 'Playing Jingle Bells — gentle bell instrumental.',
+          paused: `${track.name} is paused. Press Music to continue.`,
+          ended: `${track.name} has finished. Press Music to listen again.`,
           buffering: `Buffering ${track.name}…`,
-          'audio-ready': 'The audio player is ready. Press Play to start your song.',
-          'audio-error': 'This recording could not load. Try the player again or choose another song.',
-          'video-open': 'Official video player open. Press Play in the player if needed.',
-          'video-unavailable': 'The player could not load. Open the official video below.',
+          'audio-ready': 'Your audio is ready. Press Play in the player to start.',
+          'audio-error': 'This file could not play. Try an MP3 or another audio file.',
+          'needs-file': `The original recording of ${track.name} has not been added. Choose Add Audio to try your file.`,
           unavailable: 'Audio is unavailable in this browser.'
         };
         $('music-status').textContent = statuses[playbackState] || statuses.idle;
       }
+      if ($('audio-upload-button')) $('audio-upload-button').textContent = track.local ? 'Replace Audio' : 'Add Audio';
+      if ($('remove-audio-button')) $('remove-audio-button').hidden = !track.local;
+      if ($('audio-local-note')) {
+        $('audio-local-note').textContent = track.local
+          ? `${track.fileName} · ${track.embedded ? 'Included in this downloaded tree.' : track.saved ? 'Saved in this browser.' : 'Available on this page.'} Local audio is not included in a shared link.`
+          : track.source === 'pending' ? 'Add an MP3 or another audio file. Files stay on your device.' : 'Music plays here on the page. Add a recording to replace the bell version.';
+      }
+      document.body.dataset.audioSource = track.source;
+      document.body.dataset.audioLocal = String(Boolean(track.local));
       document.querySelectorAll('[data-palette]').forEach((button) => {
         if (!(button instanceof HTMLButtonElement)) return;
         const active = button.dataset.palette === state.palette;
@@ -172,6 +196,7 @@ import { UPLOADED_AUDIO } from './audio-library.js';
       if ($('wish-message')) $('wish-message').textContent = state.message;
       canvas.dataset.wish = state.message;
       canvas.dataset.recipient = state.recipient;
+      canvas.dataset.cardColor = state.cardColor;
       canvas.dataset.track = state.track;
       sharing?.render();
     }
@@ -184,7 +209,13 @@ import { UPLOADED_AUDIO } from './audio-library.js';
         snow: state.snow,
         motion: state.motion,
         onCardAnchors: (anchors) => sharing?.updateAnchors(anchors),
-        onInteract: (event) => event?.type === 'tap' ? playTapChime() : undefined
+        onInteract: (event) => {
+          if (event?.type === 'tap') return playTapChime();
+          if (event?.type === 'scatter') {
+            scattered = Boolean(event.scattered);
+            renderState();
+          }
+        }
       });
     } catch (error) {
       console.error('Christmas tree could not start:', error);
@@ -205,6 +236,12 @@ import { UPLOADED_AUDIO } from './audio-library.js';
       persist();
       toast(state.motion ? 'Let the starlight dance.' : 'Animation paused. Enjoy this peaceful moment.');
     });
+    $('scatter-button')?.addEventListener('click', () => {
+      if (typeof scene?.setScattered !== 'function') return;
+      scattered = !scattered;
+      scene.setScattered(scattered);
+      renderState();
+    });
     motionQuery?.addEventListener?.('change', (event) => {
       if (motionChosen) return;
       state.motion = !event.matches;
@@ -223,7 +260,7 @@ import { UPLOADED_AUDIO } from './audio-library.js';
     });
 
     // The public-domain Jingle Bells melody is synthesized locally.
-    // The other two choices use visible official video players on demand.
+    // The other song slots use supplied audio recordings, never embedded videos.
     const songs = [{
       name: 'Jingle Bells',
       bpm: 96,
@@ -358,7 +395,7 @@ import { UPLOADED_AUDIO } from './audio-library.js';
         audio.lastChimeAt = now;
         const taps = [...audio.nodes].filter((voice) => voice.kind === 'tap');
         while (taps.length > 24) stopVoice(taps.shift());
-        const pitch = { gold: 79, aurora: 81, rose: 83 }[state.palette];
+        const pitch = { gold: 79, aurora: 81, rose: 83, ice: 86, violet: 83, ruby: 79, rainbow: 84 }[state.palette];
         scheduleBell(pitch, now + 0.008, 1.15, 'tap', 0.55);
         scheduleBell(pitch + 7, now + 0.075, 0.9, 'tap', 0.18);
         // A point tap never changes the Music toggle or starts its scheduler.
@@ -366,10 +403,6 @@ import { UPLOADED_AUDIO } from './audio-library.js';
     }
 
     function closeMediaPlayer() {
-      clearTimeout(videoLoadTimeout);
-      videoLoadTimeout = null;
-      if (videoFrame) videoFrame.remove();
-      videoFrame = null;
       if (audioPlayer) {
         const player = audioPlayer;
         audioPlayer = null;
@@ -379,7 +412,7 @@ import { UPLOADED_AUDIO } from './audio-library.js';
         player.load();
         player.remove();
       }
-      if ($('video-player-panel')) $('video-player-panel').hidden = true;
+      if ($('music-player-panel')) $('music-player-panel').hidden = true;
     }
 
     function stopMusic(stopAllAudio = false) {
@@ -406,33 +439,17 @@ import { UPLOADED_AUDIO } from './audio-library.js';
       renderState();
     }
 
-    function presentPlayer(track, kind) {
-      const panel = $('video-player-panel');
-      const container = $('video-player-container');
+    function presentPlayer(track) {
+      const panel = $('music-player-panel');
+      const container = $('music-player-container');
       if (!panel || !container) return null;
-      const isAudio = kind === 'audio';
-      panel.dataset.playerType = kind;
-      container.dataset.playerType = kind;
-      panel.setAttribute('aria-label', isAudio ? 'Music audio player' : 'Official music video player');
+      panel.dataset.playerType = 'audio';
+      container.dataset.playerType = 'audio';
+      panel.setAttribute('aria-label', 'Background music player');
       const heading = panel.querySelector('.player-heading span');
-      if (heading) heading.textContent = isAudio ? `${track.name}${track.artist ? ` — ${track.artist}` : ''}` : 'Official music video';
-      if ($('video-player-title')) $('video-player-title').textContent = `${track.name}${track.artist ? ` — ${track.artist}` : ''}`;
-      const officialLink = $('official-video-link');
-      if (officialLink) {
-        officialLink.hidden = !track.videoId;
-        if (track.videoId) {
-          officialLink.href = `https://www.youtube.com/watch?v=${track.videoId}`;
-          officialLink.target = '_blank';
-          officialLink.rel = 'noopener noreferrer';
-          officialLink.textContent = `Open ${FALLBACK_TRACKS[state.track].name} on YouTube`;
-        } else officialLink.removeAttribute('href');
-      }
+      if (heading) heading.textContent = track.local ? track.fileName : `${track.name}${track.artist ? ` — ${track.artist}` : ''}`;
       const help = panel.querySelector('.player-help');
-      if (help) {
-        const text = document.createTextNode(isAudio ? 'Use the player to play, pause, seek, or change the volume. ' : 'Press Play in the video if it does not start. ');
-        // Retain the same link node when changing player types.
-        help.replaceChildren(text, ...(officialLink ? [officialLink] : []));
-      }
+      if (help) help.textContent = 'Play, pause, seek, or adjust the volume here. The music stays on this page.';
       return { panel, container };
     }
 
@@ -459,7 +476,7 @@ import { UPLOADED_AUDIO } from './audio-library.js';
         } else if (error?.name === 'AbortError' && player.paused && !player.error && playbackState !== 'audio-error') playbackState = 'paused';
         else {
           playbackState = 'audio-error';
-          if (notify) toast('This recording could not load. Try another song or use the official video link.');
+          if (notify) toast('This file could not play. Try an MP3 or another audio file.');
         }
         renderState();
         return { status: playbackState, track: state.track };
@@ -469,7 +486,7 @@ import { UPLOADED_AUDIO } from './audio-library.js';
     }
 
     function openAudioPlayer(track, generation, notify) {
-      const elements = presentPlayer(track, 'audio');
+      const elements = presentPlayer(track);
       if (!elements) {
         musicRequested = false;
         playbackState = 'unavailable';
@@ -478,7 +495,9 @@ import { UPLOADED_AUDIO } from './audio-library.js';
       }
       const player = document.createElement('audio');
       player.controls = true;
-      player.preload = 'none';
+      player.preload = 'metadata';
+      player.loop = true;
+      player.volume = 0.55;
       player.setAttribute('aria-label', `${track.name} audio player`);
       const source = document.createElement('source');
       source.src = track.src;
@@ -539,53 +558,6 @@ import { UPLOADED_AUDIO } from './audio-library.js';
       return requestAudioPlayback(player, generation, notify);
     }
 
-    function openOfficialPlayer(track) {
-      const elements = presentPlayer(track, 'video');
-      if (!elements) {
-        musicRequested = false;
-        playbackState = 'unavailable';
-        renderState();
-        toast('The music player is unavailable. Please refresh and try again.');
-        return { status: 'unavailable', track: state.track };
-      }
-      const frame = document.createElement('iframe');
-      const url = new URL(`https://www.youtube-nocookie.com/embed/${track.videoId}`);
-      url.searchParams.set('autoplay', '1');
-      url.searchParams.set('playsinline', '1');
-      url.searchParams.set('rel', '0');
-      frame.title = `${track.name} by ${track.artist} — official music video`;
-      frame.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-      frame.allowFullscreen = true;
-      frame.referrerPolicy = 'strict-origin-when-cross-origin';
-      frame.src = url.href;
-      frame.addEventListener('load', () => {
-        if (videoFrame !== frame) return;
-        clearTimeout(videoLoadTimeout);
-        videoLoadTimeout = null;
-        // A cross-origin load does not prove audio is playing.
-        playbackState = 'video-open';
-        renderState();
-      });
-      frame.addEventListener('error', () => {
-        if (videoFrame !== frame) return;
-        clearTimeout(videoLoadTimeout);
-        playbackState = 'video-unavailable';
-        renderState();
-      });
-      videoFrame = frame;
-      elements.container.replaceChildren(frame);
-      elements.panel.hidden = false;
-      playbackState = 'video-open';
-      $('sound-toggle')?.removeAttribute('aria-busy');
-      renderState();
-      videoLoadTimeout = setTimeout(() => {
-        if (videoFrame !== frame) return;
-        playbackState = 'video-unavailable';
-        renderState();
-      }, 15000);
-      return { status: 'video-open', track: state.track };
-    }
-
     async function playMusic({ notify = true } = {}) {
       if (document.hidden) return { status: 'hidden', track: state.track };
       stopMusic();
@@ -593,10 +565,12 @@ import { UPLOADED_AUDIO } from './audio-library.js';
       const track = TRACKS[state.track];
       musicRequested = true;
       if (track.source === 'audio') return openAudioPlayer(track, generation, notify);
-      if (track.source === 'youtube') {
-        const result = openOfficialPlayer(track);
-        if (notify && result.status === 'video-open') toast('The official player is open. Press Play there if needed.');
-        return result;
+      if (track.source === 'pending') {
+        musicRequested = false;
+        playbackState = 'needs-file';
+        renderState();
+        if (notify) toast('Add your audio file to play this song on the page.');
+        return { status: 'needs-file', track: state.track };
       }
       playbackState = 'loading';
       $('sound-toggle')?.setAttribute('aria-busy', 'true');
@@ -647,22 +621,153 @@ import { UPLOADED_AUDIO } from './audio-library.js';
         else requestAudioPlayback(audioPlayer, musicGeneration);
         return;
       }
-      if (soundOn || musicRequested || videoFrame) stopMusic();
+      if (soundOn || musicRequested) stopMusic();
       else playMusic();
     }
     $('sound-toggle')?.addEventListener('click', toggleMusic);
     $('card-music-toggle')?.addEventListener('click', toggleMusic);
     $('song-select')?.addEventListener('change', (event) => {
-      const wasActive = soundOn || musicRequested || Boolean(videoFrame);
+      const wasActive = soundOn || musicRequested;
       selectTrack(event.target.value, { play: wasActive });
     });
-    $('close-video-player')?.addEventListener('click', () => stopMusic());
-    document.addEventListener('winterwish:player-moved', () => {
-      if (!videoFrame) return;
-      // Moving an iframe may reload it; never report confirmed playback here.
-      playbackState = 'video-open';
+    $('close-music-player')?.addEventListener('click', () => stopMusic());
+    // A native audio element keeps its playback position when the card moves it.
+    document.addEventListener('winterwish:player-moved', renderState);
+
+    function describeTrack(id = state.track) {
+      const track = TRACKS[id];
+      if (!track) return null;
+      return {
+        id, name: track.name, artist: track.artist || '', source: track.source,
+        localOnly: Boolean(track.local), available: track.source !== 'pending',
+        publicAvailable: !track.local && track.source !== 'pending',
+        saved: Boolean(track.saved), fileName: track.fileName || ''
+      };
+    }
+    function announceAudioChange(id) {
+      document.dispatchEvent(new CustomEvent('winterwish:audio-changed', { detail: describeTrack(id) }));
+    }
+    function queueAudioWrite(id, operation) {
+      const previous = pendingAudioWrites.get(id) || Promise.resolve();
+      const pending = previous.catch(() => {}).then(operation);
+      pendingAudioWrites.set(id, pending);
+      pending.finally(() => {
+        if (pendingAudioWrites.get(id) === pending) pendingAudioWrites.delete(id);
+      }).catch(() => {});
+      return pending;
+    }
+    function registerLocalFile(file, id, { name = file?.name || 'My Christmas music', saved = false, embedded = false } = {}) {
+      if (!Object.hasOwn(TRACKS, id)) throw new Error('Choose one of the three song slots.');
+      validateAudioFile(file, name);
+      const prior = localRecordings.get(id);
+      if (id === state.track) stopMusic();
+      const fileName = Array.from(String(name).trim()).slice(0, 120).join('') || 'My Christmas music';
+      const extension = fileName.split('.').pop()?.toLowerCase();
+      const knownTypes = { mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', aac: 'audio/aac', flac: 'audio/flac', webm: 'audio/webm' };
+      const type = /^audio\/[a-z0-9.+-]+$/i.test(file.type) ? file.type : knownTypes[extension] || 'audio/mpeg';
+      const playable = file.type === type ? file : new Blob([file], { type });
+      const url = URL.createObjectURL(playable);
+      const entry = { id, file: playable, name: fileName, type, url, embedded };
+      localRecordings.set(id, entry);
+      TRACKS[id] = { ...BASE_TRACKS[id], source: 'audio', local: true, src: url, type, fileName, saved, embedded };
+      if (prior) URL.revokeObjectURL(prior.url);
       renderState();
+      announceAudioChange(id);
+      return entry;
+    }
+    async function loadAudioFile(file, id = state.track, { play = true, persist: save = true, name = file?.name || 'My Christmas music' } = {}) {
+      const entry = registerLocalFile(file, id, { name });
+      if (state.track !== id) { stopMusic(); state.track = id; }
+      persist();
+      renderState();
+      // Request playback before awaiting storage so a file pick's activation is retained.
+      const playback = play ? playMusic({ notify: false }) : Promise.resolve({ status: 'audio-ready', track: id });
+      let saved = false;
+      if (save) {
+        try { await queueAudioWrite(id, () => saveStoredAudio(id, file, entry.name)); saved = true; }
+        catch (_) { /* The file still plays for this visit if storage is restricted. */ }
+      }
+      if (localRecordings.get(id) === entry) {
+        TRACKS[id].saved = saved;
+        renderState();
+        announceAudioChange(id);
+        toast(saved ? 'Audio added and saved in this browser.' : 'Audio added for this visit.');
+      }
+      return { ...await playback, saved, localOnly: true };
+    }
+    async function removeLocalAudio(id = state.track) {
+      const previous = localRecordings.get(id);
+      if (!previous) return false;
+      if (id === state.track) stopMusic();
+      localRecordings.delete(id);
+      TRACKS[id] = BASE_TRACKS[id];
+      URL.revokeObjectURL(previous.url);
+      renderState();
+      announceAudioChange(id);
+      if (previous.embedded) toast('Audio removed from this tree. Download it again to keep this change.');
+      else {
+        let storedRemoved = true;
+        try { await queueAudioWrite(id, () => deleteStoredAudio(id)); } catch (_) { storedRemoved = false; }
+        toast(storedRemoved
+          ? id === 'jingle-bells' ? 'Audio removed. The Jingle Bells bell version is ready again.' : 'Audio removed. You can add another recording.'
+          : 'Audio removed for this visit. This browser could not update its saved files.');
+      }
+      return true;
+    }
+    $('remove-audio-button')?.addEventListener('click', () => {
+      const id = state.track;
+      audioSelectionGeneration += 1;
+      removeLocalAudio(id).catch(() => toast('The audio file could not be removed. Please try again.'));
     });
+    $('audio-upload-button')?.addEventListener('click', () => {
+      const input = $('audio-file-input');
+      if (!input) return;
+      input.dataset.track = state.track;
+      input.click();
+    });
+    $('audio-file-input')?.addEventListener('change', event => {
+      const file = event.target.files?.[0];
+      const id = event.target.dataset.track || state.track;
+      event.target.value = '';
+      if (!file) return;
+      audioSelectionGeneration += 1;
+      loadAudioFile(file, id).catch(error => toast(error?.message || 'The audio file could not be added.'));
+    });
+    window.winterWishMusic = {
+      loadFile: loadAudioFile, removeFile: removeLocalAudio,
+      selectTrack, play: playMusic, stop: stopMusic, getTrackId,
+      getTrackStatus: describeTrack,
+      getLocalAudioEntries: () => Array.from(localRecordings.values(), ({ id, file, name, type }) => ({ id, file, name, type }))
+    };
+    // A downloaded tree can carry its recordings as data, without a server.
+    // Merely opening that file never starts playback.
+    const embeddedMedia = $('winter-wish-media');
+    try {
+      const media = JSON.parse(embeddedMedia?.textContent || '{}');
+      for (const entry of Array.isArray(media.audio) ? media.audio.slice(0, 3) : []) {
+        if (!entry || !Object.hasOwn(TRACKS, entry.id) || typeof entry.dataURL !== 'string' || entry.dataURL.length > 70 * 1024 * 1024) continue;
+        const encoded = /^data:(audio\/[a-z0-9.+-]+);base64,([a-z0-9+/]*={0,2})$/i.exec(entry.dataURL);
+        if (!encoded) continue;
+        const decoded = atob(encoded[2]);
+        const bytes = new Uint8Array(decoded.length);
+        for (let index = 0; index < decoded.length; index += 1) bytes[index] = decoded.charCodeAt(index);
+        const file = new Blob([bytes], { type: encoded[1] });
+        try { registerLocalFile(file, entry.id, { name: entry.name || `${TRACKS[entry.id].name}.mp3`, embedded: true }); }
+        catch (_) { /* A damaged optional recording cannot prevent the tree opening. */ }
+      }
+    } catch (_) { /* An absent or malformed portable package has no media. */ }
+    const restoreGeneration = audioSelectionGeneration;
+    // A received/downloaded tree is self-contained, including an empty playlist.
+    // Never mix the recipient's previously cached files into the sender's tree.
+    if (!embeddedMedia) readStoredAudio().then(entries => {
+      for (const entry of entries || []) {
+        if (restoreGeneration !== audioSelectionGeneration || localRecordings.has(entry?.id) || !Object.hasOwn(TRACKS, entry?.id)) continue;
+        // A slow storage read must not interrupt music the visitor just started.
+        if (entry.id === state.track && (soundOn || musicRequested)) continue;
+        try { registerLocalFile(entry.file, entry.id, { name: entry.name, saved: true }); }
+        catch (_) { /* Ignore an obsolete or damaged cached recording. */ }
+      }
+    }).catch(() => { /* A private browser may not allow local recording storage. */ });
     function pauseForHiddenPage() {
       tapAudioEpoch += 1;
       stopMusic(true);
@@ -707,6 +812,7 @@ import { UPLOADED_AUDIO } from './audio-library.js';
       renderState();
       persist();
     }
+    document.addEventListener('winterwish:before-export', commitCurrentWish);
     // Draft fields are synchronized only at startup or an explicit wish action.
     // Theme, snow, music, and animation toggles leave unsent drafts untouched.
     syncWishInputs();
@@ -926,8 +1032,9 @@ import { UPLOADED_AUDIO } from './audio-library.js';
       scene,
       initialSharedWish: incomingWish,
       onCardColorChange: (color) => {
-        if (!Object.hasOwn(PALETTE_NAMES, color)) return;
+        if (!['gold', 'aurora', 'rose'].includes(color)) return;
         state.cardColor = color;
+        canvas.dataset.cardColor = color;
         persist();
       }
     });
@@ -940,13 +1047,14 @@ import { UPLOADED_AUDIO } from './audio-library.js';
       playMusic,
       stopMusic,
       getTrackId,
+      commitWish: commitCurrentWish,
       getState: () => ({ ...state, sound: soundOn, celebrations: celebrationCount }),
       getAudioState: () => ({
         musicOn: soundOn,
         musicRequested,
         playbackState,
-        playerOpen: Boolean(videoFrame || audioPlayer),
-        playerType: videoFrame ? 'video' : audioPlayer ? 'audio' : null,
+        playerOpen: Boolean(audioPlayer),
+        playerType: audioPlayer ? 'audio' : null,
         audioPaused: audioPlayer ? audioPlayer.paused : null,
         audioPosition: audioPlayer ? audioPlayer.currentTime : null,
         currentTrack: TRACKS[state.track].name,
@@ -955,7 +1063,7 @@ import { UPLOADED_AUDIO } from './audio-library.js';
         voices: audio?.nodes.size ?? 0,
         schedulerRunning: Boolean(audio?.timer),
         tracks: Object.entries(TRACKS).map(([id, track]) => ({
-          id, name: track.name, source: track.source,
+          id, name: track.name, source: track.source, localOnly: Boolean(track.local), available: track.source !== 'pending',
           notes: track.source === 'synth' ? medley.filter((event) => event.midi !== null).length : null
         }))
       }),

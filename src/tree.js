@@ -6,13 +6,18 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createParticleFallback, CARD_ANCHORS, TREE_DECORATIONS, BAUBLE_COLORS,
-  ornamentMotion, traceFivePointStar } from './particle-fallback.js';
+  ornamentMotion, traceFivePointStar, BASE_GIFTS, CANDY_CANES, candyCanePoints,
+  createButterflySamples, butterflyPoint, createDancerSamples, dancerPoint } from './particle-fallback.js';
 
 const TAU = Math.PI * 2;
 const PALETTES = {
   aurora: ['#28c8bc', '#56e5d3', '#65d9f3', '#b3fff0', '#218caa'],
   gold: ['#eac06a', '#ffe6a7', '#bca269', '#fff2c7', '#cb984b'],
-  rose: ['#e99cbf', '#ffc9d6', '#c792d8', '#ffe6e8', '#ac729e']
+  rose: ['#e99cbf', '#ffc9d6', '#c792d8', '#ffe6e8', '#ac729e'],
+  ice: ['#9ad9f7', '#eefaff', '#89b4ff', '#d0efff', '#bad5ee'],
+  violet: ['#b48fff', '#e3c9ff', '#86bfff', '#ffdcf4', '#796ce5'],
+  ruby: ['#e65076', '#ffb18e', '#db7796', '#ffe0cf', '#ad3b68'],
+  rainbow: ['#6cf5cf', '#ffbd77', '#f39fc8', '#9bbaff', '#d9b2ff']
 };
 
 // Preserve the original scene's deterministic generator and seed lineage.
@@ -30,6 +35,7 @@ const POINT_VERTEX = `
   attribute float aSize;
   attribute float aPhase;
   attribute float aAlpha;
+  attribute vec3 aScatter;
   uniform float uTime;
   uniform float uDpr;
   uniform float uFall;
@@ -37,10 +43,11 @@ const POINT_VERTEX = `
   uniform float uPulse;
   uniform float uDepth;
   uniform float uDistance;
+  uniform float uScatter;
   varying vec3 vColor;
   varying float vAlpha;
   void main() {
-    vec3 p = position;
+    vec3 p = mix(position, aScatter, uScatter);
     if (uFall > 0.5) {
       p.y = mod(position.y - uTime * (0.07 + aPhase * 0.017) + 3.8, 7.6) - 3.8;
       p.x += sin(uTime * 0.16 + aPhase) * 0.07;
@@ -58,18 +65,40 @@ const POINT_VERTEX = `
 const POINT_FRAGMENT = `
   varying vec3 vColor;
   varying float vAlpha;
+  uniform float uCrystal;
+  float segmentDistance(vec2 p, vec2 a, vec2 b) {
+    vec2 ap = p-a, ab=b-a;
+    return length(ap-ab*clamp(dot(ap,ab)/dot(ab,ab),0.0,1.0));
+  }
   void main() {
-    float r = length(gl_PointCoord - vec2(0.5)) * 2.0;
-    if (r > 1.0) discard;
-    float core = exp(-r * r * 19.0);
-    float halo = exp(-r * r * 4.5) * 0.14;
-    gl_FragColor = vec4(vColor, (core + halo) * vAlpha);
+    vec2 q=(gl_PointCoord-vec2(0.5))*2.0;
+    float r=length(q);
+    if(r>1.0) discard;
+    float core=exp(-r*r*19.0), halo=exp(-r*r*4.5)*0.14;
+    if(uCrystal>0.5) {
+      float d=1.0;
+      for(int i=0;i<6;i++) {
+        float a=float(i)*1.04719755;
+        vec2 p=mat2(cos(a),-sin(a),sin(a),cos(a))*q;
+        d=min(d,segmentDistance(p,vec2(0.0),vec2(0.0,0.86)));
+        d=min(d,segmentDistance(p,vec2(0.0,0.45),vec2(0.18,0.63)));
+        d=min(d,segmentDistance(p,vec2(0.0,0.45),vec2(-0.18,0.63)));
+      }
+      core=1.0-smoothstep(0.025,0.105,d); halo*=0.45;
+    }
+    gl_FragColor=vec4(vColor,(core+halo)*vAlpha);
   }
 `;
 
 function attributes(positions, colors, sizes, phases, alphas) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  const scatter = positions.map((value, i) => {
+    const n = Math.floor(i / 3), a = n * 2.399963;
+    const radius = 1.6 + (n * .754877666 % 1) * 2.1;
+    return i % 3 === 0 ? Math.cos(a) * radius : i % 3 === 1 ? ((n * .569840291 % 1) - .5) * 4.7 : Math.sin(a) * radius * .74;
+  });
+  geometry.setAttribute('aScatter', new THREE.Float32BufferAttribute(scatter, 3));
   geometry.setAttribute('aColor', new THREE.Float32BufferAttribute(colors, 3));
   geometry.setAttribute('aSize', new THREE.Float32BufferAttribute(sizes, 1));
   geometry.setAttribute('aPhase', new THREE.Float32BufferAttribute(phases, 1));
@@ -81,7 +110,8 @@ function attributes(positions, colors, sizes, phases, alphas) {
 function pointMaterial({twinkle = 1, fall = 0, depth = 0} = {}) {
   return new THREE.ShaderMaterial({
     uniforms: {uTime: {value: 0}, uDpr: {value: 1}, uFall: {value: fall},
-      uTwinkle: {value: twinkle}, uPulse: {value: 0}, uDepth: {value: depth}, uDistance: {value: 6.2}},
+      uTwinkle: {value: twinkle}, uPulse: {value: 0}, uDepth: {value: depth}, uDistance: {value: 6.2},
+      uScatter: {value: 0}, uCrystal: {value: fall}},
     vertexShader: POINT_VERTEX, fragmentShader: POINT_FRAGMENT,
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
     depthTest: true, toneMapped: false
@@ -93,16 +123,18 @@ function createTreeGeometry(count) {
   const colorIndices = new Uint8Array(count), energy = new Float32Array(count);
   for (let i = 0; i < count; i++) {
     const t = Math.sqrt(rng());
-    const angle = rng() * TAU;
-    const tier = .88 + .12 * Math.pow(Math.sin(t * Math.PI * 11.2), 2);
-    const silhouette = 1.30 * Math.pow(t, .87) * tier;
-    const radius = silhouette * (rng() < .22 ? Math.sqrt(rng()) * .83 : .73 + rng() * .27);
+    const branch = Math.floor(rng() * 13);
+    const angle = branch * TAU / 13 + t * .58 + (rng() - .5) * .26;
+    const tierProgress = t * 9.5 % 1;
+    const tier = .72 + .28 * Math.pow(tierProgress, .65);
+    const silhouette = 1.34 * Math.pow(t, .87) * tier;
+    const radius = silhouette * (rng() < .18 ? Math.sqrt(rng()) * .78 : .60 + rng() * .40);
     positions.push(Math.cos(angle) * radius,
-      1.77 - t * 3.34 + (rng() - .5) * .034, Math.sin(angle) * radius);
+      1.77 - t * 3.34 + (rng() - .5) * .024 + Math.pow(radius / Math.max(.01, silhouette), 2) * .055, Math.sin(angle) * radius);
     colors.push(0, 0, 0);
     colorIndices[i] = Math.floor(rng() * 5);
-    energy[i] = .44 + rng() * .72 + (i % 23 === 0 ? .80 : 0);
-    sizes.push(1.5 + rng() * 1.7 + (i % 51 === 0 ? 1.5 : 0));
+    energy[i] = .54 + rng() * .77 + (i % 19 === 0 ? .85 : 0);
+    sizes.push(1.45 + rng() * 1.45 + (i % 37 === 0 ? 1.7 : 0));
     phases.push(rng() * TAU); alphas.push(.55 + rng() * .38);
   }
   return {geometry: attributes(positions, colors, sizes, phases, alphas), colorIndices, energy};
@@ -181,8 +213,8 @@ function createAtmosphere(count, snow) {
     positions.push((rng() - .5) * (snow ? 9 : 22), (rng() - .5) * 7.6,
       snow ? (rng() - .5) * 5.2 : -3.8 - rng() * 7);
     colors.push(snow ? .67 : .28, snow ? .78 : .43, snow ? .84 : .56);
-    sizes.push(snow ? 1.5 + rng() * 2.3 : 1.8 + rng() * 2.4);
-    phases.push(rng() * TAU); alphas.push(snow ? .20 + rng() * .30 : .22 + rng() * .37);
+    sizes.push(snow ? (i % 4 === 0 ? 7 + rng() * 5 : 1.7 + rng() * 2.7) : 1.8 + rng() * 2.4);
+    phases.push(rng() * TAU); alphas.push(snow ? .30 + rng() * .37 : .22 + rng() * .37);
   }
   return attributes(positions, colors, sizes, phases, alphas);
 }
@@ -267,6 +299,62 @@ function createDecorations(group, starMap) {
   });
 }
 
+function createBaseDecorations(group) {
+  for (const gift of BASE_GIFTS) {
+    const box = new THREE.Group(); box.position.set(gift.x, gift.y, gift.z); group.add(box);
+    const paper = new THREE.MeshBasicMaterial({color: gift.color, toneMapped: false});
+    const ribbon = new THREE.MeshBasicMaterial({color: gift.ribbon, toneMapped: false});
+    box.add(new THREE.Mesh(new THREE.BoxGeometry(gift.width, gift.height, gift.depth), paper));
+    box.add(new THREE.Mesh(new THREE.BoxGeometry(.055, gift.height + .006, gift.depth + .008), ribbon));
+    box.add(new THREE.Mesh(new THREE.BoxGeometry(gift.width + .008, gift.height + .008, .055), ribbon));
+    for (const side of [-1, 1]) {
+      const bow = new THREE.Mesh(new THREE.TorusGeometry(.045, .009, 5, 14), ribbon);
+      bow.scale.set(1.25, .65, 1); bow.rotation.x = Math.PI / 2; bow.rotation.z = side * .45;
+      bow.position.set(side * .045, gift.height / 2 + .022, 0); box.add(bow);
+    }
+  }
+  const path = new THREE.CatmullRomCurve3(candyCanePoints().map(p => new THREE.Vector3(p.x, p.y, p.z)));
+  const tube = new THREE.TubeGeometry(path, 72, .034, 8, false);
+  const colors = [], red = new THREE.Color('#df3754'), cream = new THREE.Color('#fff0d7');
+  for (let i = 0; i < tube.getAttribute('position').count; i++) {
+    const ring = Math.floor(i / 9), color = Math.floor(ring / 5) % 2 ? red : cream;
+    colors.push(color.r, color.g, color.b);
+  }
+  tube.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const material = new THREE.MeshBasicMaterial({vertexColors: true, toneMapped: false});
+  for (const definition of CANDY_CANES) {
+    const cane = new THREE.Mesh(tube, material); cane.position.set(definition.x, definition.y, definition.z);
+    cane.scale.setScalar(definition.scale); cane.rotation.z = definition.lean; group.add(cane);
+  }
+}
+
+function createButterflyGeometry(compact) {
+  const samples = createButterflySamples(compact), trailCount = compact ? 42 : 64;
+  const positions = [], colors = [], sizes = [], phases = [], alphas = [];
+  const color = new THREE.Color();
+  for (const sample of samples) {
+    positions.push(0, 0, 0); color.set(sample.color);
+    colors.push(color.r * 1.6, color.g * 1.6, color.b * 1.6);
+    sizes.push(sample.size); phases.push(sample.phase); alphas.push(.86);
+  }
+  for (let i = 0; i < trailCount; i++) {
+    positions.push(0, 0, 0); color.set(i % 2 ? '#d3a5f2' : '#a9f2e5');
+    colors.push(color.r, color.g, color.b); sizes.push(1.8 + i % 4 * .45);
+    phases.push(i * 1.3); alphas.push(.40 * (1 - i / trailCount));
+  }
+  return {samples, trailCount, geometry: attributes(positions, colors, sizes, phases, alphas)};
+}
+
+function createDancerGeometry(compact) {
+  const samples = createDancerSamples(compact), positions = [], colors = [], sizes = [], phases = [], alphas = [];
+  const color = new THREE.Color('#d2c0f7');
+  for (const [i, sample] of samples.entries()) {
+    positions.push(0, 0, 0); colors.push(color.r, color.g, color.b);
+    sizes.push(sample.size); phases.push(i * .8); alphas.push(.62);
+  }
+  return {samples, geometry: attributes(positions, colors, sizes, phases, alphas)};
+}
+
 function burstGeometry(count) {
   const rng = random(241226), positions = [], velocity = [], colors = [], sizes = [], lifetimes = [];
   const color = new THREE.Color('#ffe1a2');
@@ -289,14 +377,14 @@ function burstGeometry(count) {
 export function createChristmasScene(canvas, options = {}) {
   const initialWidth = canvas.getBoundingClientRect().width || 800;
   const compact = initialWidth < 620;
-  const treeCount = compact ? 4600 : 7200, floorCount = compact ? 700 : 1100;
+  const treeCount = compact ? 7200 : 11800, floorCount = compact ? 700 : 1100;
   const state = {palette: PALETTES[options.palette] ? options.palette : 'aurora',
     snow: options.snow !== false,
     motion: options.motion === undefined ? !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches : Boolean(options.motion),
     angle: .22, time: 0, clock: 0, width: 0, height: 0, dpr: Math.min(window.devicePixelRatio || 1, 1.5),
     frame: 0, lastTime: 0, visible: !document.hidden, destroyed: false, contextLost: false,
     pointer: null, lastReflection: -1, burstStart: -100, pulse: 0, celebrationCount: 0, lastCardUpdate: -Infinity,
-    ornamentTapCount: 0, lastOrnament: null};
+    ornamentTapCount: 0, lastOrnament: null, scattered: false, scatterProgress: 0};
   const context = canvas.getContext('webgl2', {alpha: false, antialias: false,
     powerPreference: 'high-performance', preserveDrawingBuffer: false});
   if (!context) {
@@ -305,6 +393,7 @@ export function createChristmasScene(canvas, options = {}) {
       const result = {positions: geometry.getAttribute('position').array,
         sizes: geometry.getAttribute('aSize').array, phases: geometry.getAttribute('aPhase').array,
         alphas: geometry.getAttribute('aAlpha').array,
+        scatter: geometry.getAttribute('aScatter').array,
         colorIndices: data.colorIndices, energy: data.energy};
       geometry.dispose();
       return result;
@@ -328,15 +417,15 @@ export function createChristmasScene(canvas, options = {}) {
   const cardWorld = new THREE.Vector3(), cardView = new THREE.Vector3(), cardClip = new THREE.Vector3();
   const composer = new EffectComposer(renderer);
   const renderPass = new RenderPass(scene, camera);
-  const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), .60, .42, .72);
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), .72, .45, .67);
   const outputPass = new OutputPass();
   composer.addPass(renderPass); composer.addPass(bloomPass); composer.addPass(outputPass);
 
   const group = new THREE.Group(); scene.add(group);
   const treeData = createTreeGeometry(treeCount), treeMaterial = pointMaterial({depth: .25});
-  const tree = new THREE.Points(treeData.geometry, treeMaterial); group.add(tree);
+  const tree = new THREE.Points(treeData.geometry, treeMaterial); tree.frustumCulled = false; group.add(tree);
   const goldData = createGoldHelix(), goldMaterial = pointMaterial({depth: 1});
-  const goldPoints = new THREE.Points(goldData.geometry, goldMaterial); group.add(goldPoints);
+  const goldPoints = new THREE.Points(goldData.geometry, goldMaterial); goldPoints.frustumCulled = false; group.add(goldPoints);
   const ribbons = [goldData.linePositions, goldData.secondLine].map((positions, i) => {
     const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     const line = new THREE.Line(geometry, helixMaterial(i ? .28 : .49)); group.add(line); return line;
@@ -347,12 +436,18 @@ export function createChristmasScene(canvas, options = {}) {
     color: 0xffe2a1, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false});
   const star = new THREE.Sprite(starMaterial); star.position.set(0, 1.91, 0); star.scale.set(.68, .68, 1); group.add(star);
   const ornaments = createDecorations(group, starMap);
+  createBaseDecorations(group);
+  const butterflyData = createButterflyGeometry(compact), butterflyMaterial = pointMaterial({twinkle: .5});
+  const butterfly = new THREE.Points(butterflyData.geometry, butterflyMaterial);
+  butterfly.frustumCulled = false; scene.add(butterfly);
+  const dancerData = createDancerGeometry(compact), dancerMaterial = pointMaterial({twinkle: .25});
+  const dancers = new THREE.Points(dancerData.geometry, dancerMaterial); dancers.frustumCulled = false; scene.add(dancers);
   const starsMaterial = pointMaterial({twinkle: .7});
   const stars = new THREE.Points(createAtmosphere(compact ? 110 : 170, false), starsMaterial); scene.add(stars);
   const snowMaterial = pointMaterial({twinkle: .2, fall: 1});
   const snow = new THREE.Points(createAtmosphere(compact ? 85 : 130, true), snowMaterial); scene.add(snow); snow.visible = state.snow;
   const burstMaterial = new THREE.ShaderMaterial({
-    uniforms: {uAge: {value: 100}, uDpr: {value: state.dpr}},
+    uniforms: {uAge: {value: 100}, uDpr: {value: state.dpr}, uCrystal: {value: 0}},
     vertexShader: `
       attribute vec3 aVelocity; attribute vec3 aColor; attribute float aSize; attribute float aLife;
       uniform float uAge; uniform float uDpr; varying vec3 vColor; varying float vAlpha;
@@ -369,9 +464,9 @@ export function createChristmasScene(canvas, options = {}) {
   });
   const burst = new THREE.Points(burstGeometry(compact ? 95 : 150), burstMaterial);
   burst.frustumCulled = false; burst.visible = false; scene.add(burst);
-  const pointMaterials = [treeMaterial, goldMaterial, floorMaterial, starsMaterial, snowMaterial];
+  const pointMaterials = [treeMaterial, goldMaterial, floorMaterial, starsMaterial, snowMaterial, butterflyMaterial, dancerMaterial];
   const particleCount = treeCount + floorCount + goldData.geometry.getAttribute('position').count +
-    stars.geometry.getAttribute('position').count + snow.geometry.getAttribute('position').count;
+    stars.geometry.getAttribute('position').count + snow.geometry.getAttribute('position').count + butterflyData.geometry.getAttribute('position').count + dancerData.geometry.getAttribute('position').count;
   const oldTouchAction = canvas.style.touchAction, oldCursor = canvas.style.cursor;
   canvas.style.touchAction = 'pan-y'; canvas.style.cursor = 'grab';
   canvas.setAttribute('role', canvas.getAttribute('role') || 'img');
@@ -388,7 +483,8 @@ export function createChristmasScene(canvas, options = {}) {
     group.rotation.y = state.angle + state.time * .065;
     group.updateMatrixWorld(true); camera.updateMatrixWorld(true);
     return CARD_ANCHORS.map(anchor => {
-      cardWorld.set(anchor.x, anchor.y, anchor.z).applyMatrix4(group.matrixWorld);
+      const spread = 1 + state.scatterProgress * 1.25;
+      cardWorld.set(anchor.x * spread, anchor.y * (1 - state.scatterProgress * .1), anchor.z * spread).applyMatrix4(group.matrixWorld);
       cardView.copy(cardWorld).applyMatrix4(camera.matrixWorldInverse);
       cardClip.copy(cardWorld).project(camera);
       const x = (cardClip.x + 1) * state.width / 2;
@@ -449,6 +545,9 @@ export function createChristmasScene(canvas, options = {}) {
     canvas.dataset.baubleCount = '18'; canvas.dataset.hangingStarCount = '5'; canvas.dataset.cardAnchorCount = String(CARD_ANCHORS.length);
     canvas.dataset.topper = 'five-point-star'; canvas.dataset.ornamentTapCount = String(state.ornamentTapCount);
     canvas.dataset.lastOrnament = state.lastOrnament || '';
+    canvas.dataset.scattered = String(state.scattered); canvas.dataset.scatterProgress = state.scatterProgress.toFixed(3);
+    canvas.dataset.butterfly = 'procedural-particle-wings'; canvas.dataset.snowShape = 'six-arm-crystal';
+    canvas.dataset.dancers = 'particle-waltz'; canvas.dataset.giftCount = String(BASE_GIFTS.length); canvas.dataset.candyCaneCount = String(CANDY_CANES.length);
   }
 
   function resize() {
@@ -472,6 +571,21 @@ export function createChristmasScene(canvas, options = {}) {
   function updateObjects() {
     group.rotation.y = state.angle + state.time * .065;
     floor.rotation.y = -state.time * .034;
+    treeMaterial.uniforms.uScatter.value = state.scatterProgress; goldMaterial.uniforms.uScatter.value = state.scatterProgress;
+    ribbons.forEach((line, i) => {line.material.uniforms.uOpacity.value = (i ? .28 : .49) * (1 - state.scatterProgress);});
+    starMaterial.opacity = 1 - state.scatterProgress * .85;
+    const butterflyPositions = butterflyData.geometry.getAttribute('position');
+    butterflyData.samples.forEach((sample, i) => {
+      const p = butterflyPoint(sample, state.time); butterflyPositions.setXYZ(i, p.x, p.y, p.z);
+    });
+    for (let i = 0; i < butterflyData.trailCount; i++) {
+      const lag = i * .045, p = butterflyPoint({x: 0, y: 0}, state.time - lag);
+      butterflyPositions.setXYZ(butterflyData.samples.length + i, p.x + Math.sin(i * 2.4) * .045, p.y + Math.cos(i * 1.9) * .045, p.z);
+    }
+    butterflyPositions.needsUpdate = true;
+    const dancerPositions = dancerData.geometry.getAttribute('position');
+    dancerData.samples.forEach((sample, i) => {const p = dancerPoint(sample, state.time); dancerPositions.setXYZ(i, p.x, p.y, p.z);});
+    dancerPositions.needsUpdate = true;
     pointMaterials.forEach(material => {material.uniforms.uTime.value = state.time; material.uniforms.uPulse.value = state.pulse;});
     star.scale.setScalar(.68 * (.97 + Math.sin(state.time * 1.15) * .025 + state.pulse * .13));
     ornaments.forEach(item => {
@@ -495,10 +609,12 @@ export function createChristmasScene(canvas, options = {}) {
     const dt = state.lastTime ? Math.min((timestamp - state.lastTime) / 1000, .05) : 0;
     state.lastTime = timestamp; state.clock += dt;
     if (state.motion) state.time += dt;
+    state.scatterProgress += ((state.scattered ? 1 : 0) - state.scatterProgress) * Math.min(1, dt * 3.2);
+    if (Math.abs(state.scatterProgress - (state.scattered ? 1 : 0)) < .001) state.scatterProgress = state.scattered ? 1 : 0;
     state.pulse = Math.max(0, state.pulse - dt * .65);
     updateObjects(); composer.render(dt); notifyCardAnchors(!state.motion);
     if (state.clock - state.lastReflection >= .5 || !state.motion) reflectState();
-    if (state.motion || burst.visible || state.pulse > 0) requestFrame();
+    if (state.motion || burst.visible || state.pulse > 0 || Math.abs(state.scatterProgress - (state.scattered ? 1 : 0)) > .001) requestFrame();
   }
 
   function requestFrame() {
@@ -581,18 +697,24 @@ export function createChristmasScene(canvas, options = {}) {
       if (!PALETTES[name] || state.destroyed) return;
       state.palette = name; updatePalette(); reflectState(); requestFrame();
     },
+    setScattered(value) {
+      state.scattered = Boolean(value);
+      if (!state.motion) state.scatterProgress = state.scattered ? 1 : 0;
+      reflectState(); notifyCardAnchors(true); requestFrame(); notify('scatter', {scattered: state.scattered});
+    },
     setSnow(value) {state.snow = Boolean(value); snow.visible = state.snow; reflectState(); requestFrame();},
     setMotion(value) {
       state.motion = Boolean(value); state.lastTime = 0;
-      if (!state.motion) {state.burstStart = -100; state.pulse = 0; burst.visible = false; ornaments.forEach(item => {item.hitAt = -100;});}
+      if (!state.motion) {state.scatterProgress = state.scattered ? 1 : 0; state.burstStart = -100; state.pulse = 0; burst.visible = false; ornaments.forEach(item => {item.hitAt = -100;});}
       reflectState(); notifyCardAnchors(true); requestFrame();
     },
     celebrate() {emitBurst(new THREE.Vector3(0, 1.91, 0), true); notify('celebrate');},
-    resetView() {state.angle = .22; state.time = 0; updateObjects(); reflectState(); notifyCardAnchors(true); requestFrame();},
+    resetView() {state.angle = .22; state.time = 0; state.scattered = false; state.scatterProgress = 0; updateObjects(); reflectState(); notifyCardAnchors(true); requestFrame();},
     getCardAnchors, getOrnamentAnchors,
     getState() {
       return {renderer: `three-webgl-${THREE.REVISION}`, palette: state.palette, particleCount, treeParticleCount: treeCount,
         bloom: 'UnrealBloomPass', motion: state.motion, snow: state.snow, sceneTime: state.time,
+        scattered: state.scattered, scatterProgress: state.scatterProgress, butterfly: true, dancers: true, giftCount: BASE_GIFTS.length, candyCaneCount: CANDY_CANES.length,
         angle: group.rotation.y, celebrationCount: state.celebrationCount,
         ornamentCount: TREE_DECORATIONS.length, baubleCount: 18, hangingStarCount: 5, cardAnchorCount: CARD_ANCHORS.length,
         topper: 'five-point-star', ornamentTapCount: state.ornamentTapCount, lastOrnament: state.lastOrnament,

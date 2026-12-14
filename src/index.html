@@ -4,8 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#031713">
-  <meta name="description" content="A glowing particle Christmas tree, wrapped in golden starlight. Make a wish and brighten the winter night.">
-  <title>Winter Wish · Aurora Forest</title>
+  <meta name="winter-wish-share-base" content="<!-- SHARE_BASE -->">
+  <meta name="description" content="A luminous Christmas tree filled with memories. Hang your photos in golden frames, add a song, and send a little winter magic.">
+  <title>Winter Wish · Your Christmas Story</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTYiIGZpbGw9IiMwYTE1MjEiLz48cGF0aCBkPSJtMzIgOCA1IDE3IDE3IDctMTcgNS01IDE5LTUtMTktMTctNSAxNy03WiIgZmlsbD0iI2RmYmQ3ZCIvPjwvc3ZnPgo=">
   <!-- INLINE_STYLE -->
 </head>
@@ -118,7 +119,7 @@
       <svg viewBox="0 0 32 32" width="30" height="30" fill="none" aria-hidden="true"><path d="M16 2.5 19.4 12.6 29.5 16 19.4 19.4 16 29.5 12.6 19.4 2.5 16 12.6 12.6Z" stroke="currentColor" stroke-width="1.1"/><path d="M16 9v14M9 16h14" stroke="currentColor" stroke-width=".7"/></svg>
       <span>WINTER WISH</span>
     </a>
-    <span class="header-note">a little Christmas magic</span>
+    <span class="header-note">your memories, wrapped in starlight</span>
     <nav class="ambient-controls" aria-label="Atmosphere settings">
       <button id="snow-toggle" class="ambient-button" type="button" aria-pressed="true" aria-label="Turn snow off">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3M9 20l3-3 3 3M4.3 10.5l4.1-1.1-1.1-4.1M19.7 13.5l-4.1 1.1 1.1 4.1M4.3 13.5l4.1 1.1-1.1 4.1M19.7 10.5l-4.1-1.1 1.1-4.1"/></svg>
@@ -137,7 +138,7 @@
 
   <main class="experience">
     <section class="hero-heading" aria-labelledby="page-title">
-      <p class="eyebrow"><span></span> A SEASON TO BELIEVE <span></span></p>
+      <p class="eyebrow"><span></span> A LITTLE CHRISTMAS MAGIC <span></span></p>
       <h1 id="page-title"><em>Merry</em> Christmas</h1>
       <p class="hero-subtitle">A Christmas tree, a whole winter of warmth.</p>
     </section>
@@ -154,7 +155,7 @@
 
       <div class="tree-stage">
         <div class="tree-halo" aria-hidden="true"></div>
-        <canvas id="christmas-tree" aria-label="A three-dimensional Christmas tree made of glowing teal particles and golden spirals. Drag to rotate, tap to sparkle, or use the Light a Wish button below.">Your browser needs Canvas support to display this interactive Christmas tree.</canvas>
+        <canvas id="christmas-tree" aria-label="A three-dimensional Christmas tree made of glowing teal particles, golden spirals, colorful ornaments, and memories. Drag to rotate, tap an ornament to chime, or scatter the tree into stars.">Your browser needs Canvas support to display this interactive Christmas tree.</canvas>
         <div id="hanging-cards" class="hanging-cards" role="group" aria-label="Christmas postcards and picture cards. Tap a card to open its picture and wish.">
           <button type="button" class="hanging-card" data-card="personal" data-card-color="aurora" aria-label="Open your wish card" title="Open your wish card" hidden>
             <span class="card-face"><span class="card-thread" aria-hidden="true"></span><svg class="envelope-art" viewBox="0 0 80 60" aria-hidden="true" focusable="false"><rect class="envelope-paper" x="2" y="4" width="76" height="52" rx="6" stroke-width="1.8"/><path class="envelope-flap" d="m4 7 36 28L76 7Z"/><path d="m4 8 36 28L76 8M4 52l25-22m47 22L51 30" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="40" cy="34" r="8" fill="#d9b771"/><path d="m40 28 1.5 4.3 4.5 1.6-4.5 1.5-1.5 4.6-1.5-4.6-4.5-1.5 4.5-1.6Z" fill="#fff1bf"/></svg></span>
@@ -173,10 +174,39 @@
             <span class="hanging-card-caption">Winter</span>
           </button>
         </div>
-        <div class="tree-caption" aria-hidden="true"><span></span> a little light, a little wonder <span></span></div>
+        <div class="tree-caption" aria-hidden="true"><span></span> memories that glow a little brighter <span></span></div>
       </div>
-
-
+      <aside class="memory-studio" aria-labelledby="studio-title">
+        <p class="studio-eyebrow">YOUR CHRISTMAS STORY</p>
+        <h2 id="studio-title">Make it yours.</h2>
+        <p class="studio-intro">Little moments. Favorite people.<br>A tree full of memories.</p>
+        <button id="add-photos-button" class="button button-secondary studio-button" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.7"/><path d="m4 18 5-6 4 4 3-4 5 6"/></svg>Add Photos</button>
+        <input id="photo-file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+        <p id="photo-status" class="studio-note" role="status" aria-live="polite">Add up to 6 photos to hang in golden frames.</p>
+        <div id="memory-list" class="memory-list" aria-label="Your photos"></div>
+        <button id="clear-photos-button" class="text-button" type="button" hidden>Remove All Photos</button>
+        <div class="song-bar">
+        <label for="song-select">A song for your wish</label>
+        <div class="song-select-wrap"><select id="song-select" aria-describedby="music-status">
+          <option value="jingle-bells">Jingle Bells · Bell version</option>
+          <option value="mistletoe">Mistletoe — Justin Bieber · Add audio</option>
+          <option value="last-christmas">Last Christmas — Wham! · Add audio</option>
+        </select><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></div>
+        <p id="music-status" role="status" aria-live="polite">Choose a song, then tap Music.</p>
+        <button id="audio-upload-button" class="text-button audio-upload-button" type="button">Add Audio</button>
+        <button id="remove-audio-button" class="text-button remove-audio-button" type="button" hidden>Remove Audio</button>
+        <input id="audio-file-input" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac" hidden>
+        <p id="audio-local-note" class="studio-note">Add a recording to play it here, without a video.</p>
+      </div>
+      <div id="music-player-home">
+        <section id="music-player-panel" class="music-player-panel" aria-label="Christmas music player" hidden>
+          <div class="player-heading"><span>Your Christmas soundtrack</span><button id="close-music-player" class="close-button" type="button" aria-label="Close music player"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 5 10 10M5 15 15 5"/></svg></button></div>
+          <div id="music-player-container" class="music-player-container"></div>
+          <p class="player-help">Press Play to listen. Your music stays right here.</p>
+        </section>
+      </div>
+        <p class="local-media-note">Your photos and audio stay in this browser. Use <strong>Download Tree</strong> to include them in a file you can share.</p>
+      </aside>
     </section>
 
     <section class="actions-area" aria-label="Create your Christmas wish">
@@ -187,10 +217,14 @@
           <button type="button" data-palette="gold" aria-pressed="false"><span class="color-orb orb-gold" aria-hidden="true"></span><span>Golden Night</span><svg class="palette-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m3 8 3.2 3.2L13 4.5" stroke-width="1.5"/></svg></button>
           <button type="button" data-palette="aurora" aria-pressed="true"><span class="color-orb orb-aurora" aria-hidden="true"></span><span>Aurora Forest</span><svg class="palette-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m3 8 3.2 3.2L13 4.5" stroke-width="1.5"/></svg></button>
           <button type="button" data-palette="rose" aria-pressed="false"><span class="color-orb orb-rose" aria-hidden="true"></span><span>Rose Galaxy</span><svg class="palette-check" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m3 8 3.2 3.2L13 4.5" stroke-width="1.5"/></svg></button>
+          <button type="button" data-palette="ice" aria-pressed="false"><span class="color-orb orb-ice" aria-hidden="true"></span><span>Winter Frost</span></button>
+          <button type="button" data-palette="violet" aria-pressed="false"><span class="color-orb orb-violet" aria-hidden="true"></span><span>Violet Starlight</span></button>
+          <button type="button" data-palette="ruby" aria-pressed="false"><span class="color-orb orb-ruby" aria-hidden="true"></span><span>Ruby Christmas</span></button>
+          <button type="button" data-palette="rainbow" aria-pressed="false"><span class="color-orb orb-rainbow" aria-hidden="true"></span><span>Northern Lights</span></button>
         </div>
         <p class="palette-description"><span id="palette-name">Aurora Forest</span><br><span>A little color for every wish.</span></p>
       </aside>
-      <p class="interaction-hint"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 15V4a1.5 1.5 0 0 1 3 0v5l2-1 4 3-1 6H9l-5-5a1.5 1.5 0 0 1 2-2l2 2" stroke-width="1"/></svg>Tap a card for its picture &amp; wish <span>·</span> Drag to turn the tree</p>
+      <div class="scene-tools"><button id="scatter-button" class="scene-tool-button" type="button" aria-pressed="false"><span aria-hidden="true">✧</span> Scatter into Stars</button><span class="interaction-hint">Drag to turn the tree <span>·</span> Tap a photo to bring it closer</span></div>
       <div class="wish-entry">
         <div class="quick-field">
           <label for="quick-wish" class="visually-hidden">Write your wish</label>
@@ -204,23 +238,10 @@
         <button id="wish-button" class="button button-quiet" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 7 9 6 9-6"/></svg>Write a Wish</button>
         <button id="share-button" class="button button-quiet" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg>Share Wish</button>
         <button id="download-button" class="button button-quiet" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5"/></svg>Save Card</button>
+        <button id="download-tree-button" class="button button-quiet" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m12 3 6 8h-3l5 7H4l5-7H6l6-8Zm0 15v4"/></svg>Download Tree</button>
       </div>
-      <div class="song-bar">
-        <label for="song-select">A song for your wish</label>
-        <div class="song-select-wrap"><select id="song-select" aria-describedby="music-status">
-          <option value="jingle-bells">Jingle Bells · Bell version</option>
-          <option value="mistletoe">Mistletoe · Justin Bieber</option>
-          <option value="last-christmas">Last Christmas · Wham!</option>
-        </select><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></div>
-        <p id="music-status" role="status" aria-live="polite">Choose a song, then tap Music.</p>
-      </div>
-      <div id="music-player-home">
-        <section id="video-player-panel" class="video-player-panel" aria-label="Official music video player" hidden>
-          <div class="player-heading"><span>Official music video</span><button id="close-video-player" class="close-button" type="button" aria-label="Close music player"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 5 10 10M5 15 15 5"/></svg></button></div>
-          <div id="video-player-container" class="video-player-container"></div>
-          <p class="player-help">Press Play in the video if it does not start. <a id="official-video-link" target="_blank" rel="noopener noreferrer">Watch on YouTube</a></p>
-        </section>
-      </div>
+      <p id="download-status" class="download-status" role="status" aria-live="polite"></p>
+
     </section>
   </main>
 
@@ -257,7 +278,7 @@
   <dialog id="share-dialog" class="share-dialog" aria-labelledby="share-title">
     <div class="dialog-top"><span class="note-eyebrow">SEND A LITTLE MAGIC</span><button id="close-share" class="close-button" type="button" aria-label="Close sharing window"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 5 10 10M5 15 15 5"/></svg></button></div>
     <h2 id="share-title">Your wish, ready to share.</h2>
-    <p class="dialog-intro">This link includes your message, colors, and selected song. Your friend can open it without downloading anything.</p>
+    <p class="dialog-intro">This link includes your wish, colors, and song selection. Photos and audio added on your device are not included. Use Download Tree to share those together.</p>
     <label for="share-link">Your personal link</label><input id="share-link" type="text" readonly spellcheck="false" aria-describedby="share-privacy">
     <p id="share-privacy" class="share-privacy">Anyone with this link can read your wish.</p>
     <button id="copy-share-link" class="button button-primary" type="button">Copy Link</button>
@@ -270,6 +291,15 @@
     <button id="open-shared-card" class="button button-primary" type="button">Open Your Card</button>
     <button id="open-shared-silent" class="text-button" type="button">Open without music</button>
     <p class="welcome-note">Open your card with your selected song. If needed, tap Play in the player.</p>
+  </dialog>
+  <dialog id="photo-dialog" class="photo-dialog" aria-labelledby="photo-title">
+    <div class="dialog-top"><span class="note-eyebrow">A MOMENT TO KEEP</span><button id="close-photo" class="close-button" type="button" aria-label="Close photo"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 5 10 10M5 15 15 5"/></svg></button></div>
+    <h2 id="photo-title">A little memory, a little magic.</h2>
+    <div class="photo-gold-frame"><img id="photo-view" alt="Your Christmas memory"></div>
+    <p id="photo-caption" class="photo-caption"></p>
+    <p id="photo-position" class="photo-position" aria-live="polite"></p>
+    <div class="photo-navigation"><button id="photo-prev" class="button button-secondary" type="button">Previous Photo</button><button id="photo-next" class="button button-secondary" type="button">Next Photo</button></div>
+    <p class="photo-signoff">The best part of Christmas is you.</p>
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <!-- INLINE_SCRIPTS -->

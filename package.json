@@ -8,7 +8,8 @@
   "private": true,
   "description": "A single-file Aurora particle Christmas tree, adapted from the original Winter Wish page.",
   "scripts": {
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "build:preview": "node build.mjs --preview"
   },
   "devDependencies": {
     "esbuild": "0.25.12"
