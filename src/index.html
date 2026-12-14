@@ -55,6 +55,11 @@
       <div class="tree-stage">
         <div class="tree-halo" aria-hidden="true"></div>
         <canvas id="christmas-tree" aria-label="A three-dimensional Christmas tree made of glowing teal particles and golden spirals. Drag to rotate, tap to sparkle, or use the Light a Wish button below.">Your browser needs Canvas support to display this interactive Christmas tree.</canvas>
+        <div id="hanging-cards" class="hanging-cards" role="group" aria-label="Wishes hanging on the tree">
+          <button type="button" class="hanging-card" data-card="personal" data-card-color="aurora" aria-label="Open your wish card" title="Open your wish card" hidden><span class="card-thread" aria-hidden="true"></span><svg viewBox="0 0 36 26" fill="none" aria-hidden="true"><rect x="1" y="1" width="34" height="24" rx="4"/><path d="m2 4 16 12L34 4M2 23l11-10m21 10L23 13"/></svg><span class="hanging-card-caption">For you</span></button>
+          <button type="button" class="hanging-card" data-card="peace" data-card-color="gold" aria-label="Open the Peace and Joy card" title="Peace &amp; Joy" hidden><span class="card-thread" aria-hidden="true"></span><svg viewBox="0 0 36 26" fill="none" aria-hidden="true"><rect x="1" y="1" width="34" height="24" rx="4"/><path d="m2 4 16 12L34 4M2 23l11-10m21 10L23 13"/></svg><span class="hanging-card-caption">Peace</span></button>
+          <button type="button" class="hanging-card" data-card="magic" data-card-color="rose" aria-label="Open the Christmas Magic card" title="Christmas Magic" hidden><span class="card-thread" aria-hidden="true"></span><svg viewBox="0 0 36 26" fill="none" aria-hidden="true"><rect x="1" y="1" width="34" height="24" rx="4"/><path d="m2 4 16 12L34 4M2 23l11-10m21 10L23 13"/></svg><span class="hanging-card-caption">Joy</span></button>
+        </div>
         <div class="tree-caption" aria-hidden="true"><span></span> a little light, a little wonder <span></span></div>
       </div>
 
@@ -72,7 +77,7 @@
         </div>
         <p class="palette-description"><span id="palette-name">Aurora Forest</span><br><span>A little color for every wish.</span></p>
       </aside>
-      <p class="interaction-hint"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 15V4a1.5 1.5 0 0 1 3 0v5l2-1 4 3-1 6H9l-5-5a1.5 1.5 0 0 1 2-2l2 2" stroke-width="1"/></svg>Tap to catch a little starlight <span>·</span> Drag to turn the tree</p>
+      <p class="interaction-hint"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M8 15V4a1.5 1.5 0 0 1 3 0v5l2-1 4 3-1 6H9l-5-5a1.5 1.5 0 0 1 2-2l2 2" stroke-width="1"/></svg>Tap a hanging card to read a wish <span>·</span> Drag to turn the tree</p>
       <div class="wish-entry">
         <div class="quick-field">
           <label for="quick-wish" class="visually-hidden">Write your wish</label>
@@ -81,10 +86,27 @@
         </div>
         <button id="celebrate-button" class="button button-primary" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="m12 3 2.3 6.7L21 12l-6.7 2.3L12 21l-2.3-6.7L3 12l6.7-2.3Z"/></svg>Light a Wish</button>
       </div>
-      <p id="quick-wish-help" class="visually-hidden">Up to 88 characters. Light a Wish displays your message beside the tree and saves it in this browser.</p>
+      <p id="quick-wish-help" class="visually-hidden">Up to 88 characters. Light a Wish displays your message beside the tree and saves it in this browser. Use Share Wish to send a personal link.</p>
       <div class="action-buttons">
         <button id="wish-button" class="button button-quiet" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3 7 9 6 9-6"/></svg>Write a Wish</button>
+        <button id="share-button" class="button button-quiet" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4m-6.8 7 6.8 4"/></svg>Share Wish</button>
         <button id="download-button" class="button button-quiet" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5"/></svg>Save Card</button>
+      </div>
+      <div class="song-bar">
+        <label for="song-select">A song for your wish</label>
+        <div class="song-select-wrap"><select id="song-select" aria-describedby="music-status">
+          <option value="jingle-bells">Jingle Bells · Bell version</option>
+          <option value="mistletoe">Mistletoe · Justin Bieber</option>
+          <option value="last-christmas">Last Christmas · Wham!</option>
+        </select><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></div>
+        <p id="music-status" role="status" aria-live="polite">Choose a song, then tap Music.</p>
+      </div>
+      <div id="music-player-home">
+        <section id="video-player-panel" class="video-player-panel" aria-label="Official music video player" hidden>
+          <div class="player-heading"><span>Official music video</span><button id="close-video-player" class="close-button" type="button" aria-label="Close music player"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 5 10 10M5 15 15 5"/></svg></button></div>
+          <div id="video-player-container" class="video-player-container"></div>
+          <p class="player-help">Press Play in the video if it does not start. <a id="official-video-link" target="_blank" rel="noopener noreferrer">Watch on YouTube</a></p>
+        </section>
       </div>
     </section>
   </main>
@@ -100,9 +122,36 @@
       <input id="recipient" name="recipient" maxlength="30" value="Someone Special" autocomplete="off" placeholder="Someone Special">
       <label for="message">Your wish</label>
       <textarea id="message" name="message" rows="4" maxlength="88" placeholder="May this winter bring love, light, and wonderful moments.">May your wishes come true this Christmas</textarea>
-      <div class="field-footer"><span>Let your words shine in the starlight.</span><span><span id="message-count">21</span> / 88</span></div>
+      <div class="field-footer"><span>Let your words shine in the starlight.</span><span><span id="message-count">40</span> / 88</span></div>
+      <fieldset class="card-color-picker"><legend>Wish card color</legend><div role="group" aria-label="Choose your wish card color"><button type="button" data-card-color="gold" aria-pressed="false"><span class="color-orb orb-gold" aria-hidden="true"></span>Warm Gold</button><button type="button" data-card-color="aurora" aria-pressed="true"><span class="color-orb orb-aurora" aria-hidden="true"></span>Aurora Green</button><button type="button" data-card-color="rose" aria-pressed="false"><span class="color-orb orb-rose" aria-hidden="true"></span>Rose Pink</button></div></fieldset>
       <div class="dialog-actions"><button id="reset-wish" class="text-button" type="button">Use Default Wish</button><button class="button button-primary" type="submit">Hang My Wish</button></div>
     </form>
+  </dialog>
+  <dialog id="card-dialog" class="read-card-dialog" aria-labelledby="card-title">
+    <div class="dialog-top"><span class="note-eyebrow">A LITTLE CHRISTMAS MAGIC</span><button id="close-card" class="close-button" type="button" aria-label="Close wish card"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 5 10 10M5 15 15 5"/></svg></button></div>
+    <span class="card-reading-star" aria-hidden="true">✧</span>
+    <h2 id="card-title">A wish just for you</h2>
+    <p id="card-recipient" class="card-recipient">TO — Someone Special</p>
+    <p id="card-message" class="card-reading-message">May your wishes come true this Christmas</p>
+    <p class="card-signoff">with a little love &amp; stardust</p>
+    <div id="card-music-slot"><button id="card-music-toggle" class="text-button" type="button" aria-pressed="false">Play music</button></div>
+  </dialog>
+  <dialog id="share-dialog" class="share-dialog" aria-labelledby="share-title">
+    <div class="dialog-top"><span class="note-eyebrow">SEND A LITTLE MAGIC</span><button id="close-share" class="close-button" type="button" aria-label="Close sharing window"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 5 10 10M5 15 15 5"/></svg></button></div>
+    <h2 id="share-title">Your wish, ready to share.</h2>
+    <p class="dialog-intro">This link includes your message, colors, and selected song. Your friend can open it without downloading anything.</p>
+    <label for="share-link">Your personal link</label><input id="share-link" type="text" readonly spellcheck="false" aria-describedby="share-privacy">
+    <p id="share-privacy" class="share-privacy">Anyone with this link can read your wish.</p>
+    <button id="copy-share-link" class="button button-primary" type="button">Copy Link</button>
+    <p id="share-status" class="share-status" role="status" aria-live="polite"></p>
+  </dialog>
+  <dialog id="welcome-dialog" class="welcome-dialog" aria-labelledby="welcome-title">
+    <span class="welcome-star" aria-hidden="true">✧</span><p class="eyebrow">A LITTLE CHRISTMAS SURPRISE</p>
+    <h2 id="welcome-title">A wish is waiting for you.</h2><p id="welcome-recipient" class="welcome-recipient">Someone Special</p>
+    <p class="dialog-intro">Open your card and let a little Christmas magic begin.</p>
+    <button id="open-shared-card" class="button button-primary" type="button">Open Your Card</button>
+    <button id="open-shared-silent" class="text-button" type="button">Open without music</button>
+    <p class="welcome-note">Open your card with your selected song. If needed, tap Play in the player.</p>
   </dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <!-- INLINE_SCRIPTS -->

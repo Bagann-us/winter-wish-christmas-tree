@@ -3,6 +3,16 @@
 
 const TAU = Math.PI * 2;
 
+// Shared by the GPU and compatibility renderers so the hanging cards occupy
+// the same points on the particle tree. These are UI anchors, not new foliage.
+export const CARD_ANCHORS = Object.freeze([
+  ['personal', .35, 2.75], ['peace', .58, .20], ['magic', .79, 2.55]
+].map(([id, tier, angle]) => {
+  const radius = 1.30 * Math.pow(tier, .87) * .88;
+  return Object.freeze({id, x: Math.cos(angle) * radius,
+    y: 1.77 - tier * 3.34, z: Math.sin(angle) * radius});
+}));
+
 function rgba(hex, alpha) {
   return `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${alpha})`;
 }
@@ -25,7 +35,7 @@ export function createParticleFallback(canvas, options, data) {
     motion: options.motion === undefined ? !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches : Boolean(options.motion),
     snow: options.snow !== false, time: 0, clock: 0, angle: .22, width: 0, height: 0, dpr: 1,
     frame: 0, lastTime: 0, lastPaint: 0, lastReflection: -1, destroyed: false, visible: !document.hidden,
-    pointer: null, bursts: [], pulse: 0, celebrationCount: 0};
+    pointer: null, bursts: [], pulse: 0, celebrationCount: 0, lastCardUpdate: -Infinity};
   let focal = 0, distance = 6.15, cosine = 1, sine = 0, sprites = [];
   const goldSprite = glowSprite('#ffd486'), whiteSprite = glowSprite('#cfedf0');
   const oldTouchAction = canvas.style.touchAction, oldCursor = canvas.style.cursor;
@@ -44,6 +54,28 @@ export function createParticleFallback(canvas, options, data) {
       y: state.height / 2 - (y - .03 - z * .07) * scale, z, scale, depth};
   }
 
+  function getCardAnchors() {
+    if (state.destroyed || !state.width || !state.height) return [];
+    const angle = state.angle + state.time * .065;
+    cosine = Math.cos(angle); sine = Math.sin(angle);
+    return CARD_ANCHORS.map(anchor => {
+      const p = project(anchor.x, anchor.y, anchor.z, true);
+      return {id: anchor.id, x: p.x, y: p.y,
+        depth: Math.min(1, Math.max(0, .5 + p.z / 2.6)),
+        scale: Math.min(1.22, Math.max(.8, distance / p.depth)),
+        visible: p.depth > .8 && p.x >= 16 && p.x <= state.width - 16 &&
+          p.y >= 16 && p.y <= state.height - 16};
+    });
+  }
+
+  function notifyCardAnchors(force = false) {
+    if (typeof options.onCardAnchors !== 'function' ||
+      (!force && state.clock - state.lastCardUpdate < .05)) return;
+    state.lastCardUpdate = state.clock;
+    // A failed auxiliary UI update must not stop the particle animation.
+    try {options.onCardAnchors(getCardAnchors());} catch (_) { /* Keep rendering. */ }
+  }
+
   function resize() {
     if (state.destroyed) return;
     const bounds = canvas.getBoundingClientRect(); state.width = Math.max(1, bounds.width); state.height = Math.max(1, bounds.height);
@@ -51,6 +83,7 @@ export function createParticleFallback(canvas, options, data) {
     canvas.width = Math.round(state.width * state.dpr); canvas.height = Math.round(state.height * state.dpr);
     focal = state.height / (2 * Math.tan(Math.PI / 9));
     distance = Math.max(6.15, 3.04 / (2 * Math.tan(Math.PI / 9) * state.width / state.height));
+    notifyCardAnchors(true);
     requestFrame();
   }
 
@@ -152,6 +185,7 @@ export function createParticleFallback(canvas, options, data) {
     state.lastTime = timestamp; state.lastPaint = timestamp; state.clock += dt;
     if (state.motion) state.time += dt;
     state.pulse = Math.max(0, state.pulse - dt * .65); paint(dt);
+    notifyCardAnchors(!state.motion);
     if (state.clock - state.lastReflection >= .5 || !state.motion) reflectState();
     if (state.motion || state.bursts.length || state.pulse > 0) requestFrame();
   }
@@ -185,7 +219,7 @@ export function createParticleFallback(canvas, options, data) {
     if (!p.dragged && !p.vertical && Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) p.vertical = true;
     if (p.vertical) return;
     if (!p.dragged && Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy)) {p.dragged = true; canvas.setPointerCapture?.(event.pointerId); canvas.style.cursor = 'grabbing';}
-    if (p.dragged) {state.angle += (event.clientX - p.lastX) * .009; requestFrame();}
+    if (p.dragged) {state.angle += (event.clientX - p.lastX) * .009; notifyCardAnchors(true); requestFrame();}
     p.lastX = event.clientX;
   }
   function pointerUp(event) {
@@ -215,10 +249,11 @@ export function createParticleFallback(canvas, options, data) {
     setMotion(value) {
       state.motion = Boolean(value); state.lastTime = 0; state.lastPaint = 0;
       if (!state.motion) {state.bursts = []; state.pulse = 0;}
-      reflectState(); requestFrame();
+      reflectState(); notifyCardAnchors(true); requestFrame();
     },
     celebrate() {const p = project(0, 1.91, 0); emitBurst(p.x, p.y, true); notify('celebrate');},
-    resetView() {state.angle = .22; state.time = 0; reflectState(); requestFrame();},
+    resetView() {state.angle = .22; state.time = 0; reflectState(); notifyCardAnchors(true); requestFrame();},
+    getCardAnchors,
     getState() {return {renderer: 'canvas-2d-fallback', engine: 'canvas2d', primaryRenderer: 'webgl2',
       palette: state.palette, particleCount, treeParticleCount: treeCount, bloom: 'sprite-glow-fallback',
       motion: state.motion, snow: state.snow, sceneTime: state.time, angle: state.angle + state.time * .065,

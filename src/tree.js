@@ -5,7 +5,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { createParticleFallback } from './particle-fallback.js';
+import { createParticleFallback, CARD_ANCHORS } from './particle-fallback.js';
 
 const TAU = Math.PI * 2;
 const PALETTES = {
@@ -231,7 +231,7 @@ export function createChristmasScene(canvas, options = {}) {
     motion: options.motion === undefined ? !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches : Boolean(options.motion),
     angle: .22, time: 0, clock: 0, width: 0, height: 0, dpr: Math.min(window.devicePixelRatio || 1, 1.5),
     frame: 0, lastTime: 0, visible: !document.hidden, destroyed: false, contextLost: false,
-    pointer: null, lastReflection: -1, burstStart: -100, pulse: 0, celebrationCount: 0};
+    pointer: null, lastReflection: -1, burstStart: -100, pulse: 0, celebrationCount: 0, lastCardUpdate: -Infinity};
   const context = canvas.getContext('webgl2', {alpha: false, antialias: false,
     powerPreference: 'high-performance', preserveDrawingBuffer: false});
   if (!context) {
@@ -260,6 +260,7 @@ export function createChristmasScene(canvas, options = {}) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x000000);
   const camera = new THREE.PerspectiveCamera(40, 1, .1, 50);
+  const cardWorld = new THREE.Vector3(), cardView = new THREE.Vector3(), cardClip = new THREE.Vector3();
   const composer = new EffectComposer(renderer);
   const renderPass = new RenderPass(scene, camera);
   const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), .60, .42, .72);
@@ -316,6 +317,32 @@ export function createChristmasScene(canvas, options = {}) {
   }
   updatePalette();
 
+  function getCardAnchors() {
+    if (state.destroyed || state.contextLost || !state.width || !state.height) return [];
+    group.rotation.y = state.angle + state.time * .065;
+    group.updateMatrixWorld(true); camera.updateMatrixWorld(true);
+    return CARD_ANCHORS.map(anchor => {
+      cardWorld.set(anchor.x, anchor.y, anchor.z).applyMatrix4(group.matrixWorld);
+      cardView.copy(cardWorld).applyMatrix4(camera.matrixWorldInverse);
+      cardClip.copy(cardWorld).project(camera);
+      const x = (cardClip.x + 1) * state.width / 2;
+      const y = (1 - cardClip.y) * state.height / 2;
+      return {id: anchor.id, x, y,
+        depth: THREE.MathUtils.clamp(.5 + cardWorld.z / 2.6, 0, 1),
+        scale: THREE.MathUtils.clamp(camera.position.z / Math.max(.8, -cardView.z), .8, 1.22),
+        visible: cardView.z < -.1 && cardClip.z >= -1 && cardClip.z <= 1 &&
+          x >= 16 && x <= state.width - 16 && y >= 16 && y <= state.height - 16};
+    });
+  }
+
+  function notifyCardAnchors(force = false) {
+    if (typeof options.onCardAnchors !== 'function' ||
+      (!force && state.clock - state.lastCardUpdate < .05)) return;
+    state.lastCardUpdate = state.clock;
+    // A failed auxiliary UI update must not stop the particle animation.
+    try {options.onCardAnchors(getCardAnchors());} catch (_) { /* Keep rendering. */ }
+  }
+
   function reflectState() {
     state.lastReflection = state.clock;
     canvas.dataset.renderer = `three-webgl-${THREE.REVISION}`;
@@ -342,6 +369,7 @@ export function createChristmasScene(canvas, options = {}) {
     pointMaterials.forEach(material => {material.uniforms.uDpr.value = state.dpr; material.uniforms.uDistance.value = distance;});
     ribbons.forEach(line => {line.material.uniforms.uDistance.value = distance;});
     burstMaterial.uniforms.uDpr.value = state.dpr;
+    notifyCardAnchors(true);
     requestFrame();
   }
 
@@ -362,7 +390,7 @@ export function createChristmasScene(canvas, options = {}) {
     state.lastTime = timestamp; state.clock += dt;
     if (state.motion) state.time += dt;
     state.pulse = Math.max(0, state.pulse - dt * .65);
-    updateObjects(); composer.render(dt);
+    updateObjects(); composer.render(dt); notifyCardAnchors(!state.motion);
     if (state.clock - state.lastReflection >= .5 || !state.motion) reflectState();
     if (state.motion || burst.visible || state.pulse > 0) requestFrame();
   }
@@ -401,7 +429,7 @@ export function createChristmasScene(canvas, options = {}) {
     if (!p.dragged && Math.abs(dx) > 7 && Math.abs(dx) > Math.abs(dy)) {
       p.dragged = true; canvas.setPointerCapture?.(event.pointerId); canvas.style.cursor = 'grabbing';
     }
-    if (p.dragged) {state.angle += (event.clientX - p.lastX) * .009; requestFrame();}
+    if (p.dragged) {state.angle += (event.clientX - p.lastX) * .009; notifyCardAnchors(true); requestFrame();}
     p.lastX = event.clientX;
   }
 
@@ -428,7 +456,7 @@ export function createChristmasScene(canvas, options = {}) {
   function contextLost(event) {
     event.preventDefault(); state.contextLost = true;
     if (state.frame) {cancelAnimationFrame(state.frame); state.frame = 0;}
-    reflectState();
+    reflectState(); notifyCardAnchors(true);
   }
   function contextRestored() {state.contextLost = false; state.lastTime = 0; resize(); reflectState();}
 
@@ -449,10 +477,11 @@ export function createChristmasScene(canvas, options = {}) {
     setMotion(value) {
       state.motion = Boolean(value); state.lastTime = 0;
       if (!state.motion) {state.burstStart = -100; state.pulse = 0; burst.visible = false;}
-      reflectState(); requestFrame();
+      reflectState(); notifyCardAnchors(true); requestFrame();
     },
     celebrate() {emitBurst(new THREE.Vector3(0, 1.91, 0), true); notify('celebrate');},
-    resetView() {state.angle = .22; state.time = 0; updateObjects(); reflectState(); requestFrame();},
+    resetView() {state.angle = .22; state.time = 0; updateObjects(); reflectState(); notifyCardAnchors(true); requestFrame();},
+    getCardAnchors,
     getState() {
       return {renderer: `three-webgl-${THREE.REVISION}`, palette: state.palette, particleCount, treeParticleCount: treeCount,
         bloom: 'UnrealBloomPass', motion: state.motion, snow: state.snow, sceneTime: state.time,

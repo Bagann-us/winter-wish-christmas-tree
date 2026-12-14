@@ -3,6 +3,7 @@
     "three": "0.180.0"
   },
   "name": "winter-wish-particle-tree",
+  "type": "module",
   "version": "2.0.0",
   "private": true,
   "description": "A single-file Aurora particle Christmas tree, adapted from the original Winter Wish page.",
