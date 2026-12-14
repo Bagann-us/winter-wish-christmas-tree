@@ -21,3 +21,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+
+Jingle Bells — Kevin MacLeod (incompetech.com)
+ISRC: USUAN1100187
+Licensed under Creative Commons Attribution 4.0 International.
+Source: https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100187
+License: https://creativecommons.org/licenses/by/4.0/
+MP3: https://incompetech.com/music/royalty-free/mp3-royaltyfree/Jingle%20Bells%203.mp3
+The complete recording is compressed to 96 kbps MP3 for web playback; embedded artwork is removed.
+SHA-256: 0710b8bf1bbd156034f341ddb67a4a805fc8f7279526c4d312a51dc39614b6c6

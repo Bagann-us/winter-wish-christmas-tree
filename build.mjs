@@ -3,22 +3,23 @@ import { readFile, writeFile, mkdir, copyFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { Script } from 'node:vm';
-import { UPLOADED_AUDIO } from './src/audio-library.js';
+import { UPLOADED_AUDIO, INCLUDED_AUDIO_URL, AUDIO_TRACK_IDS } from './src/audio-library.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const sourceRoot = path.join(root, 'src');
 const preview = process.argv.includes('--preview');
 const outputRoot = path.join(root, preview ? 'docs/preview' : 'docs');
-const audioAssets = Object.entries(UPLOADED_AUDIO).map(([track, recording]) => {
-  if (!['jingle-bells', 'mistletoe', 'last-christmas'].includes(track) ||
+const audioAssets = Object.entries(UPLOADED_AUDIO).flatMap(([track, recording]) => {
+  if (track === 'jingle-bells' && recording?.src === INCLUDED_AUDIO_URL) return [];
+  if (!AUDIO_TRACK_IDS.includes(track) ||
       !recording || !/^\.\/audio\/[a-zA-Z0-9_-]+\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(recording.src)) {
     throw new Error(`Invalid uploaded audio configuration for ${track}.`);
   }
   const relativePath = recording.src.slice(2);
-  return { source: path.join(sourceRoot, relativePath), target: path.join(outputRoot, relativePath) };
+  return [{ source: path.join(sourceRoot, relativePath), target: path.join(outputRoot, relativePath) }];
 });
 const result = await build({
-  stdin: { contents: "import './tree.js'; import './app.js'; import './memories.js';", resolveDir: sourceRoot, sourcefile: 'entry.js' },
+  stdin: { contents: "import './tree.js'; import { loadSharedMedia } from './shared-media.js'; (async () => { await loadSharedMedia(); await import('./app.js'); await import('./memories.js'); })();", resolveDir: sourceRoot, sourcefile: 'entry.js' },
   bundle: true, minify: true, format: 'iife', target: ['es2020'],
   write: false, legalComments: 'inline', logLevel: 'warning'
 });

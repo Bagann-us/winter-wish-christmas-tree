@@ -1,4 +1,5 @@
-/* Local photo memories and a self-contained, shareable HTML keepsake. */
+/* Photo memories for personal links and self-contained HTML keepsakes. */
+import { readSharedWish } from './wish-sharing.js';
 const MAX_PHOTOS = 6;
 const MAX_SOURCE_BYTES = 20 * 1024 * 1024;
 const MAX_PHOTO_BYTES = 180 * 1024;
@@ -92,20 +93,23 @@ export function setupMemories() {
   let exporting = false;
   let embedded = null;
   try { embedded = JSON.parse($('winter-wish-media')?.textContent || 'null'); } catch (_) { /* Ignore malformed packages. */ }
-  const fromPackage = embedded && typeof embedded === 'object';
+  const incomingWish = readSharedWish();
+  // Plain wish links also describe a received tree. Keep this browser's
+  // unrelated memories separate, including when this copy is edited.
+  const fromPackage = Boolean((embedded && typeof embedded === 'object') || incomingWish);
   try {
-    photos = validatePhotos(fromPackage ? embedded.photos : JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'));
+    photos = validatePhotos(fromPackage ? (embedded?.photos || []) : JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'));
   } catch (_) { /* Memories still work if browser storage is unavailable. */ }
 
   function status(message) {
     if ($('photo-status')) $('photo-status').textContent = fromPackage
-      ? `${message} Download Tree again to keep changes to this copy.`
+      ? `${message} Create a new share link or download this tree to keep changes to this copy.`
       : message;
   }
 
   function save() {
     // A received keepsake is independent of the device's regular photo tree.
-    // Editing it changes this open copy; a new download saves those edits.
+    // Editing it changes this open copy; a new share link or download keeps those edits.
     if (fromPackage) return true;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(photos));
@@ -194,6 +198,7 @@ export function setupMemories() {
     }
     if ($('add-photos-button')) $('add-photos-button').disabled = photos.length >= MAX_PHOTOS || adding;
     if ($('download-tree-button')) $('download-tree-button').disabled = adding || exporting;
+    if ($('share-button')) $('share-button').disabled = adding;
     document.dispatchEvent(new CustomEvent('winterwish:photos-changed', { detail: { count: photos.length } }));
   }
 
@@ -261,14 +266,17 @@ export function setupMemories() {
         cardColor: current.cardColor || 'aurora',
         track: window.winterWishMusic?.getTrackId?.() || current.track || 'jingle-bells'
       };
-      const audioEntries = window.winterWishMusic?.getLocalAudioEntries?.() || [];
+      await window.winterWishMusic?.ready;
+      const audioEntries = window.winterWishMusic?.getExportAudioEntries
+        ? await window.winterWishMusic.getExportAudioEntries()
+        : window.winterWishMusic?.getLocalAudioEntries?.() || [];
       if (audioEntries.reduce((sum, entry) => sum + (entry.file?.size || 0), 0) > MAX_AUDIO_EXPORT_BYTES) {
         throw new Error('Your music files are too large for one tree file. Please add smaller audio files and try again.');
       }
       const media = { v: 1, wish, photos: photos.map(photo => ({ ...photo })), audio: [] };
       for (const entry of audioEntries) {
         if (!entry.file) continue;
-        media.audio.push({ id: entry.id, dataURL: await asDataURL(entry.file), name: cleanName(entry.name, 'Christmas music'), type: entry.type || entry.file.type });
+        media.audio.push({ id: entry.id, dataURL: await asDataURL(entry.file), name: cleanName(entry.name, 'Christmas music'), type: entry.type || entry.file.type, includedRecording: Boolean(entry.includedRecording) });
       }
       const clone = document.documentElement.cloneNode(true);
       clone.querySelector('#winter-wish-media')?.remove();
@@ -364,11 +372,12 @@ export function setupMemories() {
   const api = Object.freeze({
     getPhotos: () => photos.map(photo => ({ ...photo })),
     addFiles, removePhoto, openPhoto, exportTree,
-    getCount: () => photos.length
+    getCount: () => photos.length,
+    isBusy: () => adding
   });
   window.winterWishMemories = api;
   render();
-  status(photos.length ? `${photos.length} photo ${photos.length === 1 ? 'memory is' : 'memories are'} hanging on your tree.` : 'Add up to six photos. They stay on this device until you download your tree.');
+  status(photos.length ? `${photos.length} photo ${photos.length === 1 ? 'memory is' : 'memories are'} hanging on your tree.` : 'Add up to six photos. Share Wish includes them in a personal link.');
   return api;
 }
 

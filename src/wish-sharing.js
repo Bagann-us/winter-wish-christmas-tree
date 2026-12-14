@@ -1,8 +1,9 @@
 /* Personal links and small, readable cards for the existing particle tree. */
+import { createHostedShareUrl } from './shared-media.js';
 const PUBLIC_PAGE = 'https://bagann-us.github.io/winter-wish-christmas-tree/';
 const PALETTES = new Set(['gold', 'aurora', 'rose', 'ice', 'violet', 'ruby', 'rainbow']);
 const CARD_COLORS = new Set(['gold', 'aurora', 'rose']);
-const TRACKS = new Set(['jingle-bells', 'mistletoe', 'last-christmas']);
+const TRACKS = new Set(['jingle-bells', 'mistletoe', 'last-christmas', 'custom']);
 const CARD_IDS = new Set(['personal', 'peace', 'magic', 'winter']);
 const DEFAULT_MESSAGE = 'May your wishes come true this Christmas';
 const MAX_FRAGMENT_LENGTH = 2500;
@@ -54,7 +55,8 @@ export function readSharedWish(hash = typeof location === 'undefined' ? '' : loc
   if (params.getAll('wish').length !== 1) {
     // A downloaded tree carries the same bounded wish alongside its media.
     // An explicit but malformed share token never falls back to embedded data.
-    if (params.has('wish') || (fragment && fragment !== 'top')) return null;
+    const isLoadedCard = params.has('card') && typeof document !== 'undefined' && document.getElementById('winter-wish-media')?.dataset.sharedCard === 'true';
+    if (params.has('wish') || (fragment && fragment !== 'top' && !isLoadedCard)) return null;
     try {
       const embedded = typeof document === 'undefined' ? null : document.getElementById('winter-wish-media');
       if (!embedded?.textContent) return null;
@@ -109,6 +111,8 @@ export function setupWishSharing(options = {}) {
   let activeCard = 'personal';
   let localColor = 'aurora';
   let copying = false;
+  let shareGeneration = 0;
+  let preparedShare = null;
 
   function state() { return options.getState?.() || {}; }
   const initial = state();
@@ -284,19 +288,57 @@ export function setupWishSharing(options = {}) {
     }, options.baseUrl || (typeof location === 'undefined' ? PUBLIC_PAGE : location.href));
   }
 
-  function openShare() {
+  async function openShare() {
     if (destroyed) return;
+    const generation = ++shareGeneration;
     options.commitWish?.();
     render();
-    const link = createLink();
-    if ($('share-link')) $('share-link').value = link;
-    const hasPhotos = Boolean(window.winterWishMemories?.getPhotos?.().length);
-    const hasLocalAudio = Boolean(window.winterWishMusic?.getLocalAudioEntries?.().length);
-    if ($('share-status')) $('share-status').textContent = hasPhotos || hasLocalAudio
-      ? 'This link includes your wish and colors. Your added photos and audio stay on this device. Use Download Tree to send them together.'
-      : 'Copy this personal link and send it to someone special.';
-    if (shareDialog) shareDialog.dataset.copyState = 'ready';
+    const copyButton = $('copy-share-link');
+    const input = $('share-link');
+    if (input) input.value = '';
+    if (copyButton) { copyButton.disabled = true; copyButton.setAttribute('aria-busy', 'true'); }
+    if ($('share-status')) $('share-status').textContent = 'Preparing your personal link…';
+    if (shareDialog) shareDialog.dataset.copyState = 'preparing';
     openDialog(shareDialog);
+    try {
+      await window.winterWishMusic?.ready;
+      if (destroyed || generation !== shareGeneration) return;
+      if (window.winterWishMemories?.isBusy?.()) throw new Error('Your photos are still being prepared. Please try Share Wish again in a moment.');
+      const plainLink = createLink();
+      const wish = readSharedWish(new URL(plainLink).hash);
+      const photos = window.winterWishMemories?.getPhotos?.() || [];
+      const audioEntry = (window.winterWishMusic?.getLocalAudioEntries?.() || []).find(entry => entry.id === wish.track);
+      let link = plainLink;
+      let sharedMedia = null;
+      if (photos.length || audioEntry) {
+        if ($('share-status')) $('share-status').textContent = 'Saving your wish, photos, and selected music…';
+        const signature = JSON.stringify({ wish, photos });
+        if (preparedShare?.signature === signature && preparedShare.file === audioEntry?.file) {
+          sharedMedia = preparedShare.result;
+        } else {
+          sharedMedia = await createHostedShareUrl({ wish, photos, audioEntry, baseUrl: plainLink });
+          preparedShare = { signature, file: audioEntry?.file, result: sharedMedia };
+        }
+        link = sharedMedia.url;
+      }
+      if (destroyed || generation !== shareGeneration) return;
+      if (input) input.value = link;
+      const included = sharedMedia
+        ? `Your wish${sharedMedia.photoCount ? `, ${sharedMedia.photoCount} photo ${sharedMedia.photoCount === 1 ? 'memory' : 'memories'}` : ''}${sharedMedia.hasAudio ? ', and selected audio' : ''} ${sharedMedia.photoCount || sharedMedia.hasAudio ? 'are' : 'is'} ready. `
+        : '';
+      if ($('share-status')) $('share-status').textContent = `${included}Copy the full link and send it to someone special. Anyone with the complete link can open this card.`;
+      if (shareDialog) shareDialog.dataset.copyState = 'ready';
+    } catch (error) {
+      if (destroyed || generation !== shareGeneration) return;
+      if (input) input.value = '';
+      if ($('share-status')) $('share-status').textContent = error?.message || 'Your card could not be saved. Please try Share Wish again.';
+      if (shareDialog) shareDialog.dataset.copyState = 'error';
+    } finally {
+      if (!destroyed && generation === shareGeneration && copyButton) {
+        copyButton.disabled = !input?.value;
+        copyButton.removeAttribute('aria-busy');
+      }
+    }
   }
 
   async function copyLink() {
@@ -371,6 +413,7 @@ export function setupWishSharing(options = {}) {
     destroy() {
       if (destroyed) return;
       destroyed = true;
+      shareGeneration++;
       listeners.forEach(([element, event, handler]) => element.removeEventListener(event, handler));
       movePlayer('page');
       for (const dialog of [cardDialog, shareDialog, welcomeDialog]) {

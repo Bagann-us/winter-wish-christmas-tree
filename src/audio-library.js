@@ -1,17 +1,34 @@
 /**
  * Audio files supplied for this project can be registered here after upload.
- * Keys: 'jingle-bells', 'mistletoe', 'last-christmas'.
- * Each entry is { src, title?, artist?, type? }.
- * src is a relative public asset URL; type is an optional audio MIME type.
- * Until an entry exists, Jingle Bells has a local bell instrumental and the
- * other song slots wait for an audio file. No external media player is used.
+ * Keys: 'jingle-bells', 'mistletoe', 'last-christmas', 'custom'.
+ * Each entry is { src, title?, artist?, type?, detail?, credit? }.
+ * src is a relative public asset URL or the included track's exact hosted URL.
+ * type is an optional audio MIME type.
+ * Jingle Bells includes Kevin MacLeod's licensed instrumental. The two original
+ * recording slots and a separate personal track wait for an uploaded audio file.
+ * No external media player is used.
  */
-export const UPLOADED_AUDIO = Object.freeze({});
+export const INCLUDED_AUDIO_URL = 'https://winter-wish-shared-cards.belindayou1121.chatgpt.site/v1/audio/jingle-bells.mp3';
+export const UPLOADED_AUDIO = Object.freeze({
+  'jingle-bells': Object.freeze({
+    src: INCLUDED_AUDIO_URL,
+    title: 'Jingle Bells',
+    artist: 'Kevin MacLeod',
+    type: 'audio/mpeg',
+    detail: 'Instrumental',
+    credit: Object.freeze({
+      artist: 'Kevin MacLeod',
+      source: 'https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100187',
+      license: 'CC BY 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by/4.0/'
+    })
+  })
+});
 
 const DATABASE_NAME = 'winter-wish-audio-v1';
 const STORE_NAME = 'recordings';
 export const AUDIO_FILE_LIMIT = 50 * 1024 * 1024;
-export const AUDIO_TRACK_IDS = Object.freeze(['jingle-bells', 'mistletoe', 'last-christmas']);
+export const AUDIO_TRACK_IDS = Object.freeze(['jingle-bells', 'mistletoe', 'last-christmas', 'custom']);
 
 /** Validate the file itself, not a filename that could silently fetch a URL. */
 export function validateAudioFile(file, name = file?.name || '') {
@@ -69,7 +86,7 @@ export function readStoredAudio() {
 }
 
 export function saveStoredAudio(id, file, name) {
-  if (!AUDIO_TRACK_IDS.includes(id)) return Promise.reject(new Error('Choose one of the three song slots.'));
+  if (!AUDIO_TRACK_IDS.includes(id)) return Promise.reject(new Error('Choose a song or Your MP3.'));
   validateAudioFile(file, name);
   return transaction('readwrite', store => store.put({ id, file, name, type: file.type, savedAt: Date.now() }));
 }

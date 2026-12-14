@@ -188,15 +188,17 @@
         <div class="song-bar">
         <label for="song-select">A song for your wish</label>
         <div class="song-select-wrap"><select id="song-select" aria-describedby="music-status">
-          <option value="jingle-bells">Jingle Bells · Bell version</option>
-          <option value="mistletoe">Mistletoe — Justin Bieber · Add audio</option>
-          <option value="last-christmas">Last Christmas — Wham! · Add audio</option>
+          <option value="jingle-bells">Jingle Bells — Kevin MacLeod · Instrumental</option>
+          <option value="mistletoe">Mistletoe — Justin Bieber · Audio needed</option>
+          <option value="last-christmas">Last Christmas — Wham! · Audio needed</option>
+          <option value="custom">Your MP3 · Audio needed</option>
         </select><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></div>
         <p id="music-status" role="status" aria-live="polite">Choose a song, then tap Music.</p>
         <button id="audio-upload-button" class="text-button audio-upload-button" type="button">Add Audio</button>
         <button id="remove-audio-button" class="text-button remove-audio-button" type="button" hidden>Remove Audio</button>
         <input id="audio-file-input" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac,.flac" hidden>
-        <p id="audio-local-note" class="studio-note">Add a recording to play it here, without a video.</p>
+        <p id="audio-local-note" class="studio-note">The Jingle Bells instrumental is ready. Choose Your MP3 to add your own song.</p>
+        <p id="audio-credit" class="studio-note" hidden></p>
       </div>
       <div id="music-player-home">
         <section id="music-player-panel" class="music-player-panel" aria-label="Christmas music player" hidden>
@@ -205,7 +207,7 @@
           <p class="player-help">Press Play to listen. Your music stays right here.</p>
         </section>
       </div>
-        <p class="local-media-note">Your photos and audio stay in this browser. Use <strong>Download Tree</strong> to include them in a file you can share.</p>
+        <p class="local-media-note">Use <strong>Share Wish</strong> to send your photos and selected music in a personal link. <strong>Download Tree</strong> keeps a file copy.</p>
       </aside>
     </section>
 
@@ -278,9 +280,9 @@
   <dialog id="share-dialog" class="share-dialog" aria-labelledby="share-title">
     <div class="dialog-top"><span class="note-eyebrow">SEND A LITTLE MAGIC</span><button id="close-share" class="close-button" type="button" aria-label="Close sharing window"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m5 5 10 10M5 15 15 5"/></svg></button></div>
     <h2 id="share-title">Your wish, ready to share.</h2>
-    <p class="dialog-intro">This link includes your wish, colors, and song selection. Photos and audio added on your device are not included. Use Download Tree to share those together.</p>
+    <p class="dialog-intro">Your link includes your wish, colors, photos, and selected song. Added audio up to 12 MB can travel with the link.</p>
     <label for="share-link">Your personal link</label><input id="share-link" type="text" readonly spellcheck="false" aria-describedby="share-privacy">
-    <p id="share-privacy" class="share-privacy">Anyone with this link can read your wish.</p>
+    <p id="share-privacy" class="share-privacy">Anyone with the complete link can open your card and photos.</p>
     <button id="copy-share-link" class="button button-primary" type="button">Copy Link</button>
     <p id="share-status" class="share-status" role="status" aria-live="polite"></p>
   </dialog>
